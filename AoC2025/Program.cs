@@ -1,5 +1,5 @@
 using AoC2025.Components;
-using AoC2025.Services;
+using AoCShared.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 

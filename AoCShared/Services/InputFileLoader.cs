@@ -1,4 +1,6 @@
-namespace AoC2025.Services;
+using Microsoft.AspNetCore.Hosting;
+
+namespace AoCShared.Services;
 
 public class InputFileLoader
 {
@@ -22,4 +24,3 @@ public class InputFileLoader
         return lines.ToList();
     }
 }
-

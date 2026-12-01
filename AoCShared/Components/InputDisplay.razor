@@ -1,4 +1,3 @@
-
 <div class="d-flex flex-row justify-content-between align-items-center mb-3">
     <h1>Day @Day</h1>
 
@@ -44,7 +43,7 @@ else if (InputLines == null || !InputLines.Any())
 
 @code {
     [Parameter, EditorRequired]
-    public Services.InputFileLoader InputFileLoader { get; set; } = default!;
+    public AoCShared.Services.InputFileLoader InputFileLoader { get; set; } = default!;
 
     [Parameter, EditorRequired]
     public int Day { get; set; }
@@ -81,4 +80,3 @@ else if (InputLines == null || !InputLines.Any())
         ShowInputModal = false;
     }
 }
-
