@@ -1,82 +1,55 @@
 @page "/day2"
 
-<PageTitle>Day @Day</PageTitle>
+<DayTemplate Day="2" Part1Solver="SolvePart1" Part2Solver="SolvePart2">
+    <ChildContent Context="inputLines">
+        <button class="btn btn-primary" @onclick="SolveTest1">Solve Test 1</button>
+        <button class="btn btn-primary" @onclick="SolveTest2">Solve Test 2</button>
 
-<InputDisplay InputFileLoader="InputFileLoader" Day="Day" @ref="InputDisplay" />
+        <p>Test: @string.Join(", ", TestResults.Select(z => z.ToString()))</p>
+        <p>Input 1: @inputLines.FirstOrDefault()</p>
+        <p>Part 2: @Part2SortedInput</p>
 
-<button class="btn btn-primary" @onclick="SolveTest1">Solve Test 1</button>
-<button class="btn btn-primary me-5" @onclick="SolvePart1">Solve Part 1</button>
-<button class="btn btn-primary" @onclick="SolveTest2">Solve Test 2</button>
-<button class="btn btn-primary" @onclick="SolvePart2">Solve Part 2</button>
+        <p>Tests: @(string.Join(", ", TestInputs))</p>
+        <p>Ordered: @(string.Join(", ", OrderedTestInputs))</p>
+        <div class="table table-striped table-bordered table-sm">
+            <tbody>
+            <tr>
+                @for (var i = 0; i < 8; i++)
+                {
+                    @Roygbv()
+                }
+            </tr>
 
-<p>Test: @string.Join(", ", TestResults.Select(z => z.ToString()))</p>
-<p>Part 1: @Part1Result</p>
-<p>Part 2: @Part2Result</p>
-
-<p>Input 1: @InputLines.FirstOrDefault()</p>
-<p>Part 2: @Part2SortedInput</p>
-
-<p>Tests: @(string.Join(", ", TestInputs))</p>
-<p>Ordered: @(string.Join(", ", OrderedTestInputs))</p>
-<div class="table table-striped table-bordered table-sm">
-    <tbody>
-    <tr>
-        @for (var i = 0; i < 8; i++)
-        {
-            @Roygbv()
-        }
-    </tr>
-
-    @foreach (var testPosition in TestPositions)
-    {
-        <tr>
-            @foreach (var i in Enumerable.Range(0, testPosition.Max() + 6))
+            @foreach (var testPosition in TestPositions)
             {
-                <td>
-
-                    @if (testPosition.Contains(i))
+                <tr>
+                    @foreach (var i in Enumerable.Range(0, testPosition.Max() + 6))
                     {
-                        <span>^</span>
+                        <td>
+
+                            @if (testPosition.Contains(i))
+                            {
+                                <span>^</span>
+                            }
+                        </td>
                     }
-                </td>
+                </tr>
             }
-        </tr>
-    }
-    </tbody>
-</div>
+            </tbody>
+        </div>
+    </ChildContent>
+</DayTemplate>
 
 @code {
-    [CascadingParameter]
-    public Services.InputFileLoader InputFileLoader { get; set; } = default!;
-
-    private int Day { get; set; } = 2;
-
-    private List<string> InputLines { get; set; } = new();
-
     private List<string> TestInputs = new List<string> { "obbvb", "roygbv", "vbgyor", "vvvvvv" };
     private List<string> OrderedTestInputs = new();
     private List<long> TestResults = new();
 
     private List<List<int>> TestPositions = new();
 
-    private InputDisplay InputDisplay { get; set; } = default!;
-
-    private long Part1Result { get; set; } = 0;
-    private long Part2Result { get; set; } = 0;
     private string Part2SortedInput { get; set; } = string.Empty;
 
     private static readonly char[] Path = new char[] { 'r', 'o', 'y', 'g', 'b', 'v', 'r', 'o', 'y', 'g', 'b', 'v' };
-
-    protected override Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-        {
-            InputLines = InputDisplay.GetInputLines();
-            StateHasChanged();
-        }
-
-        return base.OnAfterRenderAsync(firstRender);
-    }
 
     private void SolveTest1()
     {
@@ -105,20 +78,18 @@
         }
     }
 
-    private void SolvePart1()
+    private long SolvePart1(List<string> inputLines)
     {
-        var input = InputDisplay.GetInputLines().First();
-        Part1Result = GetDistance(input);
+        var input = inputLines.First();
+        return GetDistance(input);
     }
 
-    private void SolvePart2()
+    private long SolvePart2(List<string> inputLines)
     {
-        Part2Result = 0;
         Part2SortedInput = string.Empty;
-        var input = InputDisplay.GetInputLines().First();
+        var input = inputLines.First();
         Part2SortedInput = input.OrderByDescending(x => DistanceToChar(Path.First(), x)).ToList().Aggregate("", (a, b) => a + b);
-        Part2Result = GetDistance(Part2SortedInput);
-
+        return GetDistance(Part2SortedInput);
     }
 
     private void SolveTest2()
@@ -194,4 +165,3 @@
              <td class="table-primary">v</td>
          </text>;
 }
-

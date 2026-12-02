@@ -1,65 +1,34 @@
 @page "/day1"
 
-<PageTitle>Day @Day</PageTitle>
+<DayTemplate Day="1" Part1Solver="SolvePart1" Part2Solver="SolvePart2">
+    <ChildContent Context="inputLines">
+        <table class="table table-sm table-bordered table-striped">
+            <thead>
+            <tr>
+                <th>ID</th>
+                <th>Count</th>
+            </tr>
+            </thead>
 
-<InputDisplay InputFileLoader="InputFileLoader" Day="Day" @ref="InputDisplay" />
-
-<button class="btn btn-primary" @onclick="SolvePart1">Solve Part 1</button>
-<button class="btn btn-primary" @onclick="SolvePart2">Solve Part 2</button>
-
-<p>Part 1: @Part1Result</p>
-<p>Part 2: @Part2Result</p>
-
-<table class="table table-sm table-bordered table-striped">
-    <thead>
-    <tr>
-        <th>ID</th>
-        <th>Count</th>
-    </tr>
-    </thead>
-
-    <tbody>
-    @foreach (var item in Ordered)
-    {
-        <tr>
-            <td>@item.Key</td>
-            <td>@string.Join(", ", item.Value)</td>
-        </tr>
-    }
-    </tbody>
-</table>
+            <tbody>
+            @foreach (var item in Ordered)
+            {
+                <tr>
+                    <td>@item.Key</td>
+                    <td>@string.Join(", ", item.Value)</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </ChildContent>
+</DayTemplate>
 
 @code {
-    [CascadingParameter]
-    public Services.InputFileLoader InputFileLoader { get; set; } = default!;
-
-    private int Day { get; set; } = 1;
-
-    private List<string> InputLines { get; set; } = new();
-
-    private InputDisplay InputDisplay { get; set; } = default!;
-
-    private long Part1Result { get; set; } = 0;
-    private long Part2Result { get; set; } = 0;
-
     private Dictionary<string, List<string>> Ordered { get; set; } = new();
 
-
-    protected override Task OnAfterRenderAsync(bool firstRender)
+    private long SolvePart1(List<string> inputLines)
     {
-        if (firstRender)
-        {
-            InputLines = InputDisplay.GetInputLines();
-        }
-
-        return base.OnAfterRenderAsync(firstRender);
-    }
-
-    private void SolvePart1()
-    {
-        Part1Result = 0;
-
-        Ordered = InputLines
+        Ordered = inputLines
             .GroupBy(x => x)
             .OrderByDescending(x => x.Count())
             .ToDictionary(x => x.Key, x => x.ToList());
@@ -69,14 +38,12 @@
             .Select(x => int.Parse(x.Key))
             .ToList();
 
-        Part1Result = ids[0] * ids[1] * ids[2];
+        return ids[0] * ids[1] * ids[2];
     }
 
-    private void SolvePart2()
+    private long SolvePart2(List<string> inputLines)
     {
-        Part2Result = 0;
-
-        Ordered = InputLines
+        Ordered = inputLines
             .GroupBy(x => x)
             .OrderByDescending(x => x.Count())
             .ToDictionary(x => x.Key, x => x.ToList());
@@ -87,17 +54,7 @@
             .Select(x => int.Parse(x.Key))
             .ToList();
 
-        Part2Result = ids[0] * ids[1] * ids[2];
+        return ids[0] * ids[1] * ids[2];
     }
 
-    private List<int> ParseInput()
-    {
-        var result = new List<int>();
-        foreach (var line in InputLines)
-        {
-        }
-
-        return result;
-    }
 }
-

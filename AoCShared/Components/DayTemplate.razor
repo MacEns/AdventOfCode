@@ -1,0 +1,57 @@
+<PageTitle>Day @Day</PageTitle>
+
+<InputDisplay InputFileLoader="InputFileLoader" Day="Day" @ref="InputDisplay" />
+
+<button class="btn btn-primary" @onclick="SolvePart1">Solve Part 1</button>
+<button class="btn btn-primary" @onclick="SolvePart2">Solve Part 2</button>
+
+<p>Part 1: @Part1Result</p>
+<p>Part 2: @Part2Result</p>
+
+@if (ChildContent is not null)
+{
+    @ChildContent(InputLines)
+}
+
+@code {
+    [CascadingParameter]
+    public AoCShared.Services.InputFileLoader InputFileLoader { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public int Day { get; set; }
+
+    [Parameter, EditorRequired]
+    public Func<List<string>, long> Part1Solver { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public Func<List<string>, long> Part2Solver { get; set; } = default!;
+
+    [Parameter]
+    public RenderFragment<List<string>>? ChildContent { get; set; }
+
+    private List<string> InputLines { get; set; } = new();
+    private InputDisplay InputDisplay { get; set; } = default!;
+    private long Part1Result { get; set; }
+    private long Part2Result { get; set; }
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            InputLines = InputDisplay.GetInputLines();
+            StateHasChanged();
+        }
+
+        return base.OnAfterRenderAsync(firstRender);
+    }
+
+    private void SolvePart1()
+    {
+        Part1Result = Part1Solver(InputLines);
+    }
+
+    private void SolvePart2()
+    {
+        Part2Result = Part2Solver(InputLines);
+    }
+}
