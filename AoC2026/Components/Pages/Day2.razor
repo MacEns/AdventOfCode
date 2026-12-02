@@ -4,11 +4,46 @@
 
 <InputDisplay InputFileLoader="InputFileLoader" Day="Day" @ref="InputDisplay" />
 
-<button class="btn btn-primary" @onclick="SolvePart1">Solve Part 1</button>
+<button class="btn btn-primary" @onclick="SolveTest1">Solve Test 1</button>
+<button class="btn btn-primary me-5" @onclick="SolvePart1">Solve Part 1</button>
+<button class="btn btn-primary" @onclick="SolveTest2">Solve Test 2</button>
 <button class="btn btn-primary" @onclick="SolvePart2">Solve Part 2</button>
 
+<p>Test: @string.Join(", ", TestResults.Select(z => z.ToString()))</p>
 <p>Part 1: @Part1Result</p>
 <p>Part 2: @Part2Result</p>
+
+<p>Input 1: @InputLines.FirstOrDefault()</p>
+<p>Part 2: @Part2SortedInput</p>
+
+<p>Tests: @(string.Join(", ", TestInputs))</p>
+<p>Ordered: @(string.Join(", ", OrderedTestInputs))</p>
+<div class="table table-striped table-bordered table-sm">
+    <tbody>
+    <tr>
+        @for (var i = 0; i < 8; i++)
+        {
+            @Roygbv()
+        }
+    </tr>
+
+    @foreach (var testPosition in TestPositions)
+    {
+        <tr>
+            @foreach (var i in Enumerable.Range(0, testPosition.Max() + 6))
+            {
+                <td>
+
+                    @if (testPosition.Contains(i))
+                    {
+                        <span>^</span>
+                    }
+                </td>
+            }
+        </tr>
+    }
+    </tbody>
+</div>
 
 @code {
     [CascadingParameter]
@@ -18,40 +53,145 @@
 
     private List<string> InputLines { get; set; } = new();
 
+    private List<string> TestInputs = new List<string> { "obbvb", "roygbv", "vbgyor", "vvvvvv" };
+    private List<string> OrderedTestInputs = new();
+    private List<long> TestResults = new();
+
+    private List<List<int>> TestPositions = new();
+
     private InputDisplay InputDisplay { get; set; } = default!;
 
     private long Part1Result { get; set; } = 0;
     private long Part2Result { get; set; } = 0;
+    private string Part2SortedInput { get; set; } = string.Empty;
 
+    private static readonly char[] Path = new char[] { 'r', 'o', 'y', 'g', 'b', 'v', 'r', 'o', 'y', 'g', 'b', 'v' };
 
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
             InputLines = InputDisplay.GetInputLines();
+            StateHasChanged();
         }
 
         return base.OnAfterRenderAsync(firstRender);
     }
 
+    private void SolveTest1()
+    {
+        TestResults = new();
+        TestPositions = new();
+
+
+        foreach (var test in TestInputs)
+        {
+            var result = 0;
+            var positons = new List<int> { 0 };
+            var currentPosition = 0;
+            var currentIndex = 0;
+            foreach (var c in test)
+            {
+                var targetIndex = Array.IndexOf(Path, c, currentIndex + 1);
+                var newPosition = currentPosition + (targetIndex - currentIndex);
+                result += newPosition - currentPosition;
+                currentPosition = newPosition;
+                currentIndex = targetIndex % 6;
+                positons.Add(currentPosition);
+            }
+
+            TestPositions.Add(positons);
+            TestResults.Add(result);
+        }
+    }
+
     private void SolvePart1()
     {
-        Part1Result = 0;
+        var input = InputDisplay.GetInputLines().First();
+        Part1Result = GetDistance(input);
     }
 
     private void SolvePart2()
     {
         Part2Result = 0;
+        Part2SortedInput = string.Empty;
+        var input = InputDisplay.GetInputLines().First();
+        Part2SortedInput = input.OrderByDescending(x => DistanceToChar(Path.First(), x)).ToList().Aggregate("", (a, b) => a + b);
+        Part2Result = GetDistance(Part2SortedInput);
+
     }
 
-    private List<int> ParseInput()
+    private void SolveTest2()
     {
-        var result = new List<int>();
-        foreach (var line in InputLines)
+        /*
+            the program rybryb could be rearranged into rrbbyy, giving a total distance of 32.
+            The program vrvbvg could be rearranged into rvvvbg, a total distance of 33.
+            The program groovyyoyo could be rearranged for a total distance of 55.
+            The program roygbvroygbvroygbv could be rearranged for a total distance of 103.
+        */
+
+        TestResults = new();
+        TestPositions = new();
+
+        TestInputs = new List<string> { "rybryb", "vrvbvg", "groovyyoyo", "roygbvroygbvroygbv" };
+
+        foreach (var test in TestInputs)
         {
+            var result = 0;
+            var positons = new List<int> { 0 };
+            var currentPosition = 0;
+            var currentIndex = 0;
+
+            var ordered = test.OrderByDescending(x => DistanceToChar(Path.First(), x)).ToList().Aggregate("", (a, b) => a + b);
+            OrderedTestInputs.Add(ordered);
+
+            foreach (var c in ordered)
+            {
+                var targetIndex = Array.IndexOf(Path, c, currentIndex + 1);
+                var newPosition = currentPosition + (targetIndex - currentIndex);
+                result += newPosition - currentPosition;
+                currentPosition = newPosition;
+                currentIndex = targetIndex % 6;
+                positons.Add(currentPosition);
+            }
+
+            TestPositions.Add(positons);
+            TestResults.Add(result);
+        }
+    }
+
+    private long GetDistance(string input)
+    {
+        var result = 0l;
+        var currentPosition = 0;
+        var currentIndex = 0;
+        foreach (var c in input)
+        {
+            var targetIndex = Array.IndexOf(Path, c, currentIndex + 1);
+            var newPosition = currentPosition + (targetIndex - currentIndex);
+            result += newPosition - currentPosition;
+            currentPosition = newPosition;
+            currentIndex = targetIndex % 6;
         }
 
         return result;
     }
+
+    private int DistanceToChar(char current, char target)
+    {
+        var currentIndex = Array.IndexOf(Path, current);
+        var targetIndex = Array.IndexOf(Path.Skip(currentIndex + 1).ToArray(), target);
+        return targetIndex - currentIndex;
+    }
+
+    private RenderFragment Roygbv() =>
+        @<text>
+             <td class="table-danger">r</td>
+             <td class="table-secondary">o</td>
+             <td class="table-warning">y</td>
+             <td class="table-success">g</td>
+             <td class="table-info">b</td>
+             <td class="table-primary">v</td>
+         </text>;
 }
 

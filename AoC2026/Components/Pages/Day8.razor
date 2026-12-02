@@ -1,0 +1,56 @@
+@page "/day8"
+
+<PageTitle>Day @Day</PageTitle>
+
+<InputDisplay InputFileLoader="InputFileLoader" Day="Day" @ref="InputDisplay" />
+
+<button class="btn btn-primary" @onclick="SolvePart1">Solve Part 1</button>
+<button class="btn btn-primary" @onclick="SolvePart2">Solve Part 2</button>
+
+<p>Part 1: @Part1Result</p>
+<p>Part 2: @Part2Result</p>
+
+@code {
+    [CascadingParameter]
+    public Services.InputFileLoader InputFileLoader { get; set; } = default!;
+
+    private int Day { get; set; } = 8;
+
+    private List<string> InputLines { get; set; } = new();
+
+    private InputDisplay InputDisplay { get; set; } = default!;
+
+    private long Part1Result { get; set; } = 0;
+    private long Part2Result { get; set; } = 0;
+
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            InputLines = InputDisplay.GetInputLines();
+        }
+
+        return base.OnAfterRenderAsync(firstRender);
+    }
+
+    private void SolvePart1()
+    {
+        Part1Result = 0;
+    }
+
+    private void SolvePart2()
+    {
+        Part2Result = 0;
+    }
+
+    private List<int> ParseInput()
+    {
+        var result = new List<int>();
+        foreach (var line in InputLines)
+        {
+        }
+
+        return result;
+    }
+}
