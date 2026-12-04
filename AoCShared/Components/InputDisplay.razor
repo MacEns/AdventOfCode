@@ -19,7 +19,7 @@ else if (InputLines == null || !InputLines.Any())
 @if (ShowInputModal && InputLines != null)
 {
     <div class="modal show d-block" tabindex="-1" role="dialog" style="background-color: rgba(0,0,0,0.5);">
-        <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
+        <div class="modal-dialog modal-fullscreen modal-dialog-scrollable" role="document">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title">Day @Day - Full Input (@InputLines.Count lines)</h5>
@@ -29,7 +29,7 @@ else if (InputLines == null || !InputLines.Any())
                     <div class="overflow-auto w-100">
                         @foreach (var line in InputLines)
                         {
-                            <p class="my-0 border" style="min-height: 20px;">@(string.IsNullOrWhiteSpace(line) ? "(empty)" : line)</p>
+                            <p class="my-0 font-monospace" style="min-height: 20px;">@(string.IsNullOrWhiteSpace(line) ? "(empty)" : line)</p>
                         }
                     </div>
                 </div>

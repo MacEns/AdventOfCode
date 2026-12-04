@@ -452,7 +452,7 @@
         var yValues = Enumerable.Range((int)minYInt, (int)(maxYInt - minYInt + 1));
 
         var gap = 0L;
-        var gapY = 0L;
+        // var gapY = 0L;
         foreach (var y in yValues)
         {
             var horzLine = new Line(0, y, maxX + 1, y);
@@ -567,13 +567,13 @@
     {
         return PointInShape2(point);
 
-        var right = new Line(point.X, point.Y, point.X + 100000, point.Y);
-        var left = new Line(point.X, point.Y, point.X + 100000, point.Y);
-        var down = new Line(point.X, point.Y, point.X, point.Y + 100000);
-        var up = new Line(point.X, point.Y, point.X, point.Y + 100000);
-
-        return (GetIntersections(right, Lines).Count % 2 == 1 && GetIntersections(left, Lines).Count % 2 == 1)
-               || (GetIntersections(down, Lines).Count % 2 == 1 && GetIntersections(up, Lines).Count % 2 == 1);
+        // var right = new Line(point.X, point.Y, point.X + 100000, point.Y);
+        // var left = new Line(point.X, point.Y, point.X + 100000, point.Y);
+        // var down = new Line(point.X, point.Y, point.X, point.Y + 100000);
+        // var up = new Line(point.X, point.Y, point.X, point.Y + 100000);
+        //
+        // return (GetIntersections(right, Lines).Count % 2 == 1 && GetIntersections(left, Lines).Count % 2 == 1)
+        //        || (GetIntersections(down, Lines).Count % 2 == 1 && GetIntersections(up, Lines).Count % 2 == 1);
     }
 
     private bool PointInShape2(V2 point)

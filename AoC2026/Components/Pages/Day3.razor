@@ -1,12 +1,232 @@
 @page "/day3"
 
 <DayTemplate Day="3" Part1Solver="SolvePart1" Part2Solver="SolvePart2">
-    <ChildContent Context="inputLines"></ChildContent>
+    <ChildContent Context="inputLines">
+
+        <button class="btn btn-sm btn-primary mb-1" @onclick="SolveP1Tests">Part 1 Tests</button>
+        <div class="d-flex flex-row gap-2 mb-4">
+            @foreach (var (i, test) in Part1Tests.Index())
+            {
+                <div class="d-flex flex-column gap-5" >
+                    <div class="border border-danger p-2" style="width: 250px;">
+                        <div class="fw-bold">Test @(i + 1)</div>
+
+                        @for (var y = 0; y < test.InputLines.Count; y++)
+                        {
+                            <div class="d-flex flex-row font-monospace" style="height: 35px;">
+                                @for (var x = 0; x < test.InputLines[y].Length; x++)
+                                {
+                                    var isTree = test.InputLines[y][x] == '#';
+                                    <div class="border text-center @(isTree ? "bg-success text-white" : "")" style="width: 35px;">
+                                        @(isTree ? $"{x},{y}" : " ")
+                                    </div>
+                                }
+                            </div>
+                        }
+                        <div class="fw-bold">Trees: @test.TreePositions.Count</div>
+                        <div class="fw-bold">Result: @test.Result</div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <button class="btn btn-sm btn-primary mb-1" @onclick="SolveP2Tests">Part 2 Tests</button>
+        <div class="d-flex flex-row gap-2 mb-4">
+            @foreach (var (i, test) in Part2Tests.Index())
+            {
+                <div class="d-flex flex-column gap-5" >
+                    <div class="border border-danger p-2" style="width: 250px;">
+                        <div class="fw-bold">Test @(i + 1)</div>
+
+                        @for (var y = 0; y < test.InputLines.Count; y++)
+                        {
+                            <div class="d-flex flex-row font-monospace" style="height: 35px;">
+                                @for (var x = 0; x < test.InputLines[y].Length; x++)
+                                {
+                                    var isTree = test.InputLines[y][x] == '#';
+                                    <div class="border text-center @(isTree ? "bg-success text-white" : "")" style="width: 35px;">
+                                        @(isTree ? $"{x},{y}" : " ")
+                                    </div>
+                                }
+                            </div>
+                        }
+                        <div class="fw-bold">Trees: @test.TreePositions.Count</div>
+                        <div class="fw-bold">Result: @test.Result</div>
+                    </div>
+                </div>
+            }
+        </div>
+
+    </ChildContent>
 </DayTemplate>
 
 @code {
-    private long SolvePart1(List<string> inputLines) => 0;
+    private List<(int x, int y)> TreePositions = new();
+    private List<Square> Squares = new();
 
-    private long SolvePart2(List<string> inputLines) => 0;
+    private TestData Test1 = new(["#...#", ".....", ".....", ".....", "#...#" ]);
+    private TestData Test2 = new(["#.###", ".##.#", "##.##", ".#.#.", ".##.#" ]);
+    private TestData Test3 = new(["#.#.#", ".....", "#.#.#", ".....", "#.#.#" ]);
+    private TestData Test4 = new(["#####", "#####", "#####", "#####", "#####" ]);
+    private List<TestData> Part1Tests => [Test1, Test2, Test3, Test4];
 
+    private TestData P2Test1 = new([ ".#...", "....#", ".....", "#....", "...#." ]); // 1
+    private TestData P2Test2 = new([ "#..#..#",".......",".......","#..#..#",".......",".......","#..#..#" ]); // 6
+    private TestData P2Test3 = new([ "..#....", "....#..", ".#....#", "...#...", "#....#.", "..#....", "....#.." ]); // 6
+    private TestData P2Test4 = new([ "#.###", ".##.#", "##.##", ".#.#.", ".##.#" ]); // 5
+    private TestData P2Test5 = new([ "#######", "#######", "#######", "#######", "#######" ]); // 196
+    private List<TestData> Part2Tests => [P2Test1, P2Test2, P2Test3, P2Test4, P2Test5];
+
+    private long SolvePart1(List<string> inputLines)
+    {
+        var result = 0;
+
+        TreePositions = GetTreePositions(inputLines);
+        Squares = GetGridSquares(TreePositions);
+        result = Squares.Count;
+
+        return result;
+    }
+
+    private long SolvePart2(List<string> inputLines)
+    {
+        var result = 0;
+
+        TreePositions = GetTreePositions(inputLines);
+        Squares = GetAllSquares(TreePositions);
+        result = Squares.Count;
+
+        return result;
+    }
+
+    private List<(int x, int y)> GetTreePositions(List<string> inputLines)
+    {
+        var trees = new List<(int x, int y)>();
+
+        for (var y = 0; y < inputLines.Count; y++)
+        {
+            var line = inputLines[y];
+            for (var x = 0; x < line.Length; x++)
+            {
+                if (line[x] == '#')
+                {
+                    trees.Add((x, y));
+                }
+            }
+        }
+
+        return trees;
+    }
+
+    private List<Square> GetGridSquares(List<(int x, int y)> treePositions)
+    {
+        var squares = new List<Square>();
+
+        foreach(var tree in treePositions.OrderBy(x => x.x).ThenBy(x => x.y))
+        {
+            Console.WriteLine($"Solving for tree at ({tree.x}, {tree.y})");
+            var minX = tree.x;
+            var minY = tree.y;
+            var rowX = treePositions.Where(x => x.y == minY && x.x > minX).ToList();
+
+            Console.WriteLine($"  - Found {rowX.Count} trees on row ({minY})");
+            if (rowX.Count == 0)
+            {
+                continue;
+            }
+
+            foreach (var maxXTree in rowX)
+            {
+                var maxX = maxXTree.x;
+                var distance = maxX - minX;
+                var maxY = minY + distance;
+
+                Console.WriteLine($"    - Checking square with corners ({minX}, {minY}) and ({maxX}, {maxY})");
+                if (treePositions.Contains((minX, maxY)) && treePositions.Contains((maxX, maxY)))
+                {
+                    Console.WriteLine($"      **** Found square with corners ({minX}, {minY}) and ({maxX}, {maxY})");
+                    squares.Add(new Square(minX, minY, maxX, maxY));
+                }
+            }
+        }
+
+        return squares;
+    }
+
+    private List<Square> GetAllSquares(List<(int x, int y)> treePositions)
+    {
+        var squares = new List<Square>();
+
+        foreach(var tree in treePositions.OrderBy(x => x.y).ThenBy(x => x.x))
+        {
+            Console.WriteLine($"Solving for tree at ({tree.x}, {tree.y})");
+            var minX = tree.x;
+            var minY = tree.y;
+            var remainingTrees = treePositions
+                .Where(x => x.x > minX || x.y > minY)
+                .ToList();
+
+            Console.WriteLine($"  - Found {remainingTrees.Count} trees ");
+            if (remainingTrees.Count < 3)
+            {
+                continue;
+            }
+
+            foreach (var tree2 in remainingTrees)
+            {
+                var distance = Distance(tree, tree2);
+
+                Console.WriteLine($"    - Distance between ({minX}, {minY}) and ({tree2.x}, {tree2.y}) = {distance:F2}");
+            }
+        }
+
+        return squares;
+    }
+
+    private void SolveP1Tests()
+    {
+        foreach (var (i, test) in Part1Tests.Index())
+        {
+            Console.WriteLine($"\n\nRunning Test {i + 1}");
+            test.TreePositions = GetTreePositions(test.InputLines);
+            test.Squares = GetGridSquares(test.TreePositions);
+            test.Result = test.Squares.Count;
+        }
+    }
+
+    private void SolveP2Tests()
+    {
+        foreach (var (i, test) in Part2Tests.Take(3).Index())
+        {
+            Console.WriteLine($"\n\nRunning Test {i + 1}");
+            test.TreePositions = GetTreePositions(test.InputLines);
+            test.Squares = GetAllSquares(test.TreePositions);
+            test.Result = test.Squares.Count;
+        }
+    }
+
+    private double Distance((int x, int y) a, (int x, int y) b)
+    {
+        double dx = b.x - a.x;
+        double dy = b.y - a.y;
+        return Math.Sqrt(dx * dx + dy * dy);
+    }
+
+    private double Slope((int x, int y) a, (int x, int y) b)
+    {
+        double dx = b.x - a.x;
+        double dy = b.y - a.y;
+        return dy / dx;
+    }
+
+    private record Square(int MinX, int MinY, int MaxX, int MaxY);
+
+    private class TestData(List<string> inputLines)
+    {
+        public List<string> InputLines { get; set; } = inputLines;
+
+        public List<(int x, int y)> TreePositions = new();
+        public List<Square> Squares { get; set; } = new();
+        public long Result { get; set; } = 0;
+    }
 }
