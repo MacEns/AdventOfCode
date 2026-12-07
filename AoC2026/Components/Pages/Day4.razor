@@ -1,12 +1,114 @@
 @page "/day4"
 
 <DayTemplate Day="4" Part1Solver="SolvePart1" Part2Solver="SolvePart2">
-    <ChildContent Context="inputLines"></ChildContent>
+    <ChildContent Context="inputLines">
+
+        <button class="btn btn-primary mb-2" @onclick="SolveTests">Run Tests</button>
+
+        <table class="table table-bordered table-sm">
+            <thead>
+            <tr>
+                <th>Input</th>
+                <th>Expected</th>
+                <th>Result Code</th>
+                <th>Instructions</th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach (var (i, test) in TestCases.Index())
+            {
+                var resultClass = TestResults.Count > i && TestResults[i].Count == test.Value ? "table-success" : "table-danger";
+                <tr>
+                    <td>@test.Key</td>
+                    <td>@test.Value</td>
+                    <td>@(TestResults.Count > i ? TestResults[i].Instructions : string.Empty)</td>
+                    <td class="@resultClass">@(TestResults.Count > i ? TestResults[i].Count : string.Empty)</td>
+                </tr>
+            }
+            </tbody>
+            <tfoot>
+            <tr>
+                <th>Total</th>
+                <th>@TestCases.Values.Sum()</th>
+                <th colspan="2" class="@(TestCases.Values.Sum() == TestResults.Sum(x => x.Count) ? "table-success" : "table-danger")">@TestResults.Sum(x => x.Count)</th>
+            </tr>
+            </tfoot>
+        </table>
+    </ChildContent>
 </DayTemplate>
 
 @code {
-    private long SolvePart1(List<string> inputLines) => 0;
 
-    private long SolvePart2(List<string> inputLines) => 0;
+    private Dictionary<string, int> TestCases => new()
+    {
+        { "rgbrgbrgbr", 3 },
+        { "?rv", 2 },
+        { "o??v???y", 5 },
+        { "??bg?v??", 4 },
+        { "??b?????", 1 },
+        { "roygbv", 6 }
+    };
 
+    private List<(string Instructions, int Count)> TestResults { get; set; } = new();
+
+    private List<Barcode> Barcodes { get; set; } = new();
+
+    private long SolvePart1(List<string> inputLines)
+    {
+        Barcodes = inputLines.Select(x => new Barcode(x)).ToList();
+
+        return Barcodes.Select(x => x.Solve().InstructionCount).Sum();
+    }
+
+    private long SolvePart2(List<string> inputLines)
+    {
+        Barcodes = inputLines.Select(x => new Barcode(x)).ToList();
+
+        return 0;
+    }
+
+    private void SolveTests()
+    {
+        TestResults = new();
+
+        foreach (var testCase in TestCases)
+        {
+            var barcode = new Barcode(testCase.Key);
+            var result = barcode.Solve();
+            TestResults.Add(result);
+        }
+    }
+
+    // Barcodes consist of an ordered list of any of six colors: red (r), orange (o), yellow (y), green (g), blue (b), and violet (v).
+    private class Barcode
+    {
+        public string Input { get; set; }
+        public int Length => Input.Length;
+        public List<char> DistinctChars => Input.Where(x => x != '?').Distinct().ToList();
+
+        public Barcode(string input)
+        {
+            Input = input;
+        }
+
+        public (string Instructions, int InstructionCount) Solve()
+        {
+            var min = DistinctChars.Count;
+            var max = Length;
+            Console.WriteLine($"Input: {Input}, Min: {min}, Max: {max}");
+
+            var instructions = new List<char>();
+
+            if (DistinctChars.Count == 1 || DistinctChars.Count == Length)
+            {
+                instructions.AddRange(DistinctChars);
+            }
+            else
+            {
+
+            }
+
+            return (string.Join(string.Empty, instructions), instructions.Count);
+        }
+    }
 }

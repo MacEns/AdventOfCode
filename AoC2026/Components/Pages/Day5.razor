@@ -1,12 +1,209 @@
 @page "/day5"
 
 <DayTemplate Day="5" Part1Solver="SolvePart1" Part2Solver="SolvePart2">
-    <ChildContent Context="inputLines"></ChildContent>
+    <ChildContent Context="inputLines">
+        <h5>Buttons: @inputLines.FirstOrDefault()</h5>
+
+        <ul class="mb-2">
+            <li>[A]: Appends A to the displayed value (If the displayed value was 0, it is replaced with A instead.) </li>
+            <li>[*A]: Multiplies the displayed value by A</li>
+            <li>[/A]: Divides the displayed value by A, rounded down</li>
+            <li>[A->B]: Replaces all instances of A in the displayed value with B</li>
+            <li>[oct]: Replaces the displayed value with the digits of its octal representation. If the screen currently shows 123, pushing [oct] would change the value to 173; pushing [oct] a second time would change the value to 255.</li>
+            <li>[bksp]: Removes the rightmost digit of the displayed value (If the displayed value only had one digit, the value becomes 0 instead.)</li>
+        </ul>
+
+        <button class="btn btn-primary mb-2" @onclick="SolveTests">Run Tests</button>
+
+        <table class="table table-bordered table-sm">
+            <tbody>
+            <tr>
+                <th colspan="2">@TestInput</th>
+            </tr>
+            @foreach (var result in TestResults)
+            {
+                <tr>
+                    <td>@result.Item1</td>
+                    <td>@result.Item2</td>
+                </tr>
+            }
+            </tbody>
+            <tfoot>
+            <tr>
+                <th>Sum</th>
+                <th>@TestResults.Sum(x => x.Item1)</th>
+            </tr>
+            </tfoot>
+        </table>
+
+    </ChildContent>
 </DayTemplate>
 
 @code {
-    private long SolvePart1(List<string> inputLines) => 0;
 
-    private long SolvePart2(List<string> inputLines) => 0;
+    private string TestInput = "[9] [*9] [/2] [1->9] [oct] [bksp]";
+    private List<(int, string)> TestResults = new();
 
+    private long SolvePart1(List<string> inputLines)
+    {
+        var result = 0L;
+
+        var microwave = new Microwave(inputLines.FirstOrDefault() ?? string.Empty);
+        var results = microwave.Solve();
+        result = results.Sum(x => x.Item1);
+
+        return result;
+    }
+
+    private long SolvePart2(List<string> inputLines)
+    {
+        var result = 0L;
+
+        var microwave = new Microwave(inputLines.FirstOrDefault() ?? string.Empty, 99999);
+        var results = microwave.Solve();
+        result = results.Sum(x => x.Item1);
+
+        return result;
+    }
+
+    private void SolveTests()
+    {
+        TestResults.Clear();
+
+        var microwave = new Microwave(TestInput);
+        TestResults = microwave.Solve();
+    }
+
+    private class Microwave(string buttons, int maxPresses = 3)
+    {
+        public List<Button> Buttons { get; } = buttons.Split(' ').Select(b => new Button(b)).ToList();
+
+        public List<(int, string)> Solve()
+        {
+            var results = new List<(int, string)>();
+
+            var buttonCombos = ButtonCombos();
+
+            foreach (var buttonCombo in buttonCombos)
+            {
+                // Console.WriteLine($"\nTesting combo: {string.Join(" ", buttonCombo.Select(b => $"[{b.Raw}]"))}");
+                var currentValue = "0";
+                foreach (var button in buttonCombo)
+                {
+                    currentValue = button.Apply(currentValue);
+                }
+
+                results.Add((int.Parse(currentValue), string.Join(" ", buttonCombo)));
+            }
+
+            return results
+                .DistinctBy(x => x.Item1)
+                .OrderBy(x => x.Item1)
+                .ToList();
+        }
+
+        private List<List<Button>> ButtonCombos()
+        {
+            var combos = new List<List<Button>>();
+
+            for (int i = 1; i <= maxPresses; i++)
+            {
+                var combosForPresses = GetButtonCombos(i);
+                // Console.WriteLine($"combosForPresses {i}: Combos: {combosForPresses.Count}");
+                // foreach (var combo in combosForPresses)
+                // {
+                //     Console.WriteLine($"   - {string.Join(" ", combo)}");
+                // }
+                combos.AddRange(combosForPresses);
+            }
+
+            return combos;
+        }
+
+        private List<List<Button>> GetButtonCombos(int length)
+        {
+            var singles = Buttons.Select(b => new List<Button> { b }).ToList();
+            if (length == 1)
+            {
+                return singles;
+            }
+
+            var next = Buttons
+                .SelectMany(x => GetButtonCombos(length - 1).Select(y => y.Prepend(x).ToList()).ToList())
+                .ToList();
+
+            return next;
+        }
+    }
+
+    private class Button
+    {
+        public Button(string raw)
+        {
+            Raw = raw.TrimStart('[').TrimEnd(']');
+            OpCode = Raw switch
+            {
+                "oct" => OpCode.Octal,
+                "bksp" => OpCode.Remove,
+                _ when Raw.StartsWith("*") => OpCode.Multiply,
+                _ when Raw.StartsWith("/") => OpCode.Divide,
+                _ when Raw.Contains("->") => OpCode.Replace,
+                _ => OpCode.Append
+            };
+        }
+
+        public string Raw { get; set; }
+        private OpCode OpCode { get; set; }
+
+        public string Apply(string current)
+        {
+            // Console.Write($"  Applying [{Raw}] to {current}");
+            var result = OpCode switch
+            {
+                OpCode.Append => current == "0" ? Raw : current + Raw,
+                OpCode.Multiply => (long.Parse(current) * long.Parse(Raw.TrimStart('*'))).ToString(),
+                OpCode.Divide => (long.Parse(current) / long.Parse(Raw.TrimStart('/'))).ToString(),
+                OpCode.Replace => Replace(current, Raw),
+                OpCode.Octal => DecimalToOctal(current),
+                OpCode.Remove => current.Length > 1 ? current[..^1] : "0",
+                _ => current,
+            };
+
+            if (result.Length > 4)
+            {
+                return current;
+            }
+            return result;
+        }
+
+        public override string ToString() => $"[{Raw}]";
+
+        private string DecimalToOctal(string decimalValue)
+        {
+            var decimalNumber = long.Parse(decimalValue);
+            var octalNumber = Convert.ToString(decimalNumber, 8);
+            return octalNumber;
+        }
+
+        private string Replace(string input, string raw)
+        {
+            var result = "";
+            foreach (var c in input)
+            {
+                result += c == raw.First() ? raw.Last() : c;
+            }
+
+            return result;
+        }
+    }
+
+    private enum OpCode
+    {
+        Append,
+        Multiply,
+        Divide,
+        Replace,
+        Octal,
+        Remove,
+    }
 }

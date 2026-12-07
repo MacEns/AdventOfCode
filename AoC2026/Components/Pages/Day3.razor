@@ -52,6 +52,7 @@
                         }
                         <div class="fw-bold">Trees: @test.TreePositions.Count</div>
                         <div class="fw-bold">Result: @test.Result</div>
+                        <div class="fw-bold">Expected: @test.ExpectedResult</div>
                     </div>
                 </div>
             }
@@ -70,11 +71,11 @@
     private TestData Test4 = new(["#####", "#####", "#####", "#####", "#####" ]);
     private List<TestData> Part1Tests => [Test1, Test2, Test3, Test4];
 
-    private TestData P2Test1 = new([ ".#...", "....#", ".....", "#....", "...#." ]); // 1
-    private TestData P2Test2 = new([ "#..#..#",".......",".......","#..#..#",".......",".......","#..#..#" ]); // 6
-    private TestData P2Test3 = new([ "..#....", "....#..", ".#....#", "...#...", "#....#.", "..#....", "....#.." ]); // 6
-    private TestData P2Test4 = new([ "#.###", ".##.#", "##.##", ".#.#.", ".##.#" ]); // 5
-    private TestData P2Test5 = new([ "#######", "#######", "#######", "#######", "#######" ]); // 196
+    private TestData P2Test1 = new([ ".#...", "....#", ".....", "#....", "...#." ], 1); // 1
+    private TestData P2Test2 = new([ "#..#..#",".......",".......","#..#..#",".......",".......","#..#..#" ], 6); // 6
+    private TestData P2Test3 = new([ "..#....", "....#..", ".#....#", "...#...", "#....#.", "..#....", "....#.." ], 6); // 6
+    private TestData P2Test4 = new([ "#.###", ".##.#", "##.##", ".#.#.", ".##.#" ], 5); // 5
+    private TestData P2Test5 = new([ "#######", "#######", "#######", "#######", "#######" ], 196); // 196
     private List<TestData> Part2Tests => [P2Test1, P2Test2, P2Test3, P2Test4, P2Test5];
 
     private long SolvePart1(List<string> inputLines)
@@ -157,30 +158,75 @@
     {
         var squares = new List<Square>();
 
-        foreach(var tree in treePositions.OrderBy(x => x.y).ThenBy(x => x.x))
+        // foreach(var tree in treePositions.OrderBy(x => x.y).ThenBy(x => x.x))
+        // {
+        //     Console.WriteLine($"Solving for tree at ({tree.x}, {tree.y})");
+        //     var minX = tree.x;
+        //     var minY = tree.y;
+        //     var remainingTrees = treePositions
+        //         .Where(x => x.x > minX || x.y > minY)
+        //         .ToList();
+        //
+        //     Console.WriteLine($"  - Found {remainingTrees.Count} trees ");
+        //     if (remainingTrees.Count < 3)
+        //     {
+        //         continue;
+        //     }
+        //
+        //     foreach (var tree2 in remainingTrees)
+        //     {
+        //         var distance = Distance(tree, tree2);
+        //         var slope = Slope(tree, tree2);
+        //
+        //         Console.WriteLine($"    - Distance between ({minX}, {minY}) and ({tree2.x}, {tree2.y}) = {distance:F2}");
+        //     }
+        // }
+
+        Dictionary<int, (int X, int Y)> trees = treePositions
+            .OrderBy(x => x.y)
+            .ThenBy(x => x.x)
+            .Index()
+            .ToDictionary(i => i.Index, i => i.Item);
+
+        List<Line> lines = new();
+        for (int i = 0; i < trees.Count; i++)
         {
-            Console.WriteLine($"Solving for tree at ({tree.x}, {tree.y})");
-            var minX = tree.x;
-            var minY = tree.y;
-            var remainingTrees = treePositions
-                .Where(x => x.x > minX || x.y > minY)
-                .ToList();
-
-            Console.WriteLine($"  - Found {remainingTrees.Count} trees ");
-            if (remainingTrees.Count < 3)
+            for (int j = i + 1; j < trees.Count; j++)
             {
-                continue;
-            }
-
-            foreach (var tree2 in remainingTrees)
-            {
-                var distance = Distance(tree, tree2);
-
-                Console.WriteLine($"    - Distance between ({minX}, {minY}) and ({tree2.x}, {tree2.y}) = {distance:F2}");
+                lines.Add(new(trees[i].X, trees[i].Y, trees[j].X, trees[j].Y));
             }
         }
 
-        return squares;
+        var remainingLines = lines.ToList();
+        foreach (var line in lines)
+        {
+            remainingLines.Remove(line);
+            var possibleLines = remainingLines
+                .Where(x => x.HasPoint(line.X1, line.Y1) || x.HasPoint(line.X2, line.Y2))
+                .Where(x => Math.Abs(x.Distance() - line.Distance()) < 0.01)
+                .ToList();
+
+            if (possibleLines.Count == 2)
+            {
+                var line1 = possibleLines[0];
+                var line2 = possibleLines[1];
+
+                (int X, int Y) endpoint1 = line.HasPoint(line1.X1, line1.Y1) ? (line1.X2, line1.Y2) : (line1.X1, line1.Y1);
+                (int X, int Y) endpoint2 = line.HasPoint(line2.X1, line2.Y1) ? (line2.X2, line2.Y2) : (line2.X1, line2.Y1);
+
+                var line3 = remainingLines.FirstOrDefault(x => x.HasPoint(endpoint1.X, endpoint1.Y) && x.HasPoint(endpoint2.X, endpoint2.Y) && Math.Abs(x.Distance() - line.Distance()) < 0.01);
+                if (line3 != null)
+                {
+                    var square = new Square(line, line1, line2, line3);
+                    Console.WriteLine(square.ToString());
+                    squares.Add(square);
+                }
+            }
+        }
+
+        return squares
+            // .DistinctBy(x => x.Id)
+            .ToList();
     }
 
     private void SolveP1Tests()
@@ -212,18 +258,69 @@
         return Math.Sqrt(dx * dx + dy * dy);
     }
 
-    private double Slope((int x, int y) a, (int x, int y) b)
+    private class Square
     {
-        double dx = b.x - a.x;
-        double dy = b.y - a.y;
-        return dy / dx;
+        public Square(int minX, int minY, int maxX, int maxY)
+        {
+            Line1 = new Line(minX, minY, minX, maxY);
+            Line2 = new Line(minX, maxY, maxX, maxY);
+            Line3 = new Line(maxX, maxY, maxX, minY);
+            Line4 = new Line(maxX, minY, minX, minY);
+        }
+
+        public Square(Line line1, Line line2, Line line3, Line line4)
+        {
+            Line1 = line1;
+            Line2 = line2;
+            Line3 = line3;
+            Line4 = line4;
+        }
+
+        public Line Line1 { get; set; }
+        public Line Line2 { get; set; }
+        public Line Line3 { get; set; }
+        public Line Line4 { get; set; }
+
+        public string Id => string.Join(", ", GetCorners().OrderBy(x => x.X).ThenBy(x => x.Y).Select(x => $"({x.X}, {x.Y})"));
+
+        public override string ToString() => $"Square: " +
+                                             $"({Line1.X1}, {Line1.Y1}) => ({Line1.X2}, {Line1.Y2}), " +
+                                             $"({Line2.X1}, {Line2.Y1}) => ({Line2.X2}, {Line2.Y2}), " +
+                                             $"({Line3.X1}, {Line3.Y1}) => ({Line3.X2}, {Line3.Y2}), " +
+                                             $"({Line4.X1}, {Line4.Y1}) => ({Line4.X2}, {Line4.Y2})";
+
+        private List<(int X, int Y)> GetCorners() => new List<(int X, int Y)>
+        {
+            (Line1.X1, Line1.Y1),
+            (Line2.X1, Line2.Y1),
+            (Line3.X1, Line3.Y1),
+            (Line4.X1, Line4.Y1)
+        };
     }
 
-    private record Square(int MinX, int MinY, int MaxX, int MaxY);
+    private record Line(int X1, int Y1, int X2, int Y2)
+    {
+        public double Distance()
+        {
+            double dx = X2 - X1;
+            double dy = Y2 - Y1;
+            return Math.Sqrt(dx * dx + dy * dy);
+        }
 
-    private class TestData(List<string> inputLines)
+        public decimal Slope()
+        {
+            decimal dx = X2 - X1;
+            decimal dy = Y2 - Y1;
+            return dy / dx;
+        }
+
+        public bool HasPoint(int x, int y) => (x == X1 && y == Y1) || (x == X2 && y == Y2);
+    }
+
+    private class TestData(List<string> inputLines, int expectedResult = 0)
     {
         public List<string> InputLines { get; set; } = inputLines;
+        public int ExpectedResult { get; set; } = expectedResult;
 
         public List<(int x, int y)> TreePositions = new();
         public List<Square> Squares { get; set; } = new();
