@@ -1,12 +1,251 @@
 @page "/day7"
 
 <DayTemplate Day="7" Part1Solver="SolvePart1" Part2Solver="SolvePart2">
-    <ChildContent Context="inputLines"></ChildContent>
+    <ChildContent Context="inputLines">
+
+        <h4>Part 1: @Part1Result</h4>
+        <h4>Part 2: @Part2Result</h4>
+        <button class="btn btn-primary mb-2" @onclick="SolveTests">Run Tests</button>
+
+        <div class="d-flex flex-row gap-2">
+            <ul class="flex-grow-1">
+                <h4>TestInput</h4>
+                @foreach (var line in TestInput)
+                {
+                    <li>@line</li>
+                }
+            </ul>
+
+            <ul class="flex-grow-1">
+                <h4>OrderedDirections</h4>
+                @foreach (var line in OrderedDirections)
+                {
+                    <li>@line</li>
+                }
+            </ul>
+
+            <table class="table table-sm table-bordered" style="width: 300px;">
+                <thead>
+                <tr>
+                    <th>Location</th>
+                    <th>X</th>
+                    <th>Y</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var location in LocationNames)
+                {
+                    var coord = LocationCoordinates.TryGetValue(location, out var loc);
+                    <tr>
+                        <td>@location</td>
+                        <td>@(coord ? loc.X : string.Empty)</td>
+                        <td>@(coord ? loc.Y : string.Empty)</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+
+            @* <ul class="flex-grow-1"> *@
+            @*     <li>SHOVEL is between F and C. F is at 9960,13817, but C is unknown.</li> *@
+            @*     <li>C is -91,+60 from D, but the location of D is unknown.</li> *@
+            @*     <li>D is between E (at 10379,13888) and B (unknown).</li> *@
+            @*     <li>B is +17,-161 from A (which is at 10606,13707). So, B must be at 10623,13546.</li> *@
+            @*     <li>Now that B and E are known, D must be exactly halfway between them at 10501,13717.</li> *@
+            @*     <li>That means C must be at 10410,13777 (-91,+60 from D).</li> *@
+            @*     <li>Since SHOVEL is exactly halfway between F (9960,13817) and C, SHOVEL must be at 10185,13797.</li> *@
+            @*     <li>So, in this example, the SHOVEL is at 10185,13797.</li> *@
+            @* </ul> *@
+        </div>
+    </ChildContent>
 </DayTemplate>
 
 @code {
-    private long SolvePart1(List<string> inputLines) => 0;
 
-    private long SolvePart2(List<string> inputLines) => 0;
+    private List<string> TestInput = new()
+    {
+        "A is at 10606, 13707",
+        "B is +17, -161 from A",
+        "C is -91, +60 from D",
+        "E is at 10379, 13888",
+        "G is +0, -0 from H",
+        "SHOVEL is between F and C",
+        "F is at 9960, 13817",
+        "D is between E and B",
+    };
 
+    private List<string> OrderedDirections { get; set; } = new();
+    private List<string> LocationNames { get; set; } = new();
+
+    private string Part1Result { get; set; } = string.Empty;
+    private string Part2Result { get; set; } = string.Empty;
+
+    private Dictionary<string, (int X, int Y)> LocationCoordinates { get; set; } = new();
+
+    private long TestResult = 0;
+
+    private long SolvePart1(List<string> inputLines)
+    {
+        var result = 0;
+        var directions = inputLines.ToList();
+        LocationNames = directions.Select(x => x.Split(' ').First()).ToList();
+        OrderedDirections = GetOrderedDirections(directions, LocationNames, "SHOVEL");
+
+        LocationCoordinates = GetLocationCoordinates(OrderedDirections, LocationNames);
+        Part1Result = LocationCoordinates.TryGetValue("SHOVEL", out var shovel) ? $"{shovel.X},{shovel.Y}" : "Unknown";
+        return result;
+    }
+
+    private long SolvePart2(List<string> inputLines)
+    {
+        var result = 0;
+        var directions = inputLines.ToList();
+        LocationNames = directions
+            .SelectMany(x => x.Replace(",", ", ").Split(' '))
+            .Where(x => !string.IsNullOrWhiteSpace(x) && char.IsUpper(x.First()))
+            .ToList();
+        OrderedDirections = GetOrderedDirections(directions, LocationNames, "X");
+
+        LocationCoordinates = GetLocationCoordinates(OrderedDirections, LocationNames);
+        Part2Result = LocationCoordinates.TryGetValue("X", out var shovel) ? $"{shovel.X},{shovel.Y}" : "Unknown";
+        return result;
+    }
+
+    private void SolveTests()
+    {
+        var directions = TestInput.ToList();
+        LocationNames = directions.Select(x => x.Split(' ').First()).ToList();
+        OrderedDirections = GetOrderedDirections(directions, LocationNames, "SHOVEL");
+
+        LocationCoordinates = GetLocationCoordinates(OrderedDirections, LocationNames);
+    }
+
+    private Dictionary<string, (int X, int Y)> GetLocationCoordinates(List<string> orderedDirections, List<string> locationNames)
+    {
+        Dictionary<string, (int X, int Y)> result = new();
+
+        var directions = orderedDirections.ToList();
+        directions.Reverse();
+
+        foreach (var direction in directions)
+        {
+            var (locationName, x, y) = ParseDirection(direction, locationNames, result);
+            result[locationName] = (x, y);
+        }
+
+        return result;
+    }
+
+    private (string location, int X, int Y) ParseDirection(string direction, List<string> locationNames, Dictionary<string, (int X, int Y)> knownCoordinates)
+    {
+        Console.WriteLine($"\nParsing direction: '{direction}'");
+        var (location, x, y) = (string.Empty, -1, -1);
+
+        var directionParts = direction.Replace(",", ", ").Split(' ');
+
+        if (directionParts.Count() >= 4 && directionParts[1] == "is" && directionParts[2] == "at")
+        {
+            // A is at 10606,13707
+            Console.WriteLine($"  - Found direct coordinates ({directionParts[3]} {directionParts[4]})");
+            location = directionParts[0];
+            x = int.TryParse(directionParts[3].Replace(",", string.Empty), out var dx) ? dx : int.MinValue;
+            y = int.TryParse(directionParts[4].Replace(",", string.Empty), out var dy) ? dy : int.MinValue;
+        }
+        else if (directionParts.Intersect(locationNames).Count() == 2 && directionParts.Length >= 6)
+        {
+            // B is +17,-161 from A
+            Console.WriteLine($"  - Found relative coordinates ({directionParts[2]} {directionParts[3]}) from {directionParts[5]}");
+            x = int.TryParse(directionParts[2].Replace(",", string.Empty), out var dx) ? dx : int.MinValue;
+            y = int.TryParse(directionParts[3].Replace(",", string.Empty), out var dy) ? dy : int.MinValue;
+            var fromExists = knownCoordinates.TryGetValue(directionParts[5], out var relativeLocation);
+            var toExists = knownCoordinates.TryGetValue(directionParts[0], out var relativeLocation2);
+            if (fromExists)
+            {
+                x += relativeLocation.X;
+                y += relativeLocation.Y;
+                location = directionParts[0];
+            }
+            else if (toExists)
+            {
+                x = relativeLocation2.X - x;
+                y = relativeLocation2.Y - y;
+                location = directionParts[5];
+            }
+        }
+        else if (directionParts.Intersect(locationNames).Count() == 3 && directionParts.Length >= 6)
+        {
+            // A is between B and C
+            Console.WriteLine($"  - Found relative coordinates between {directionParts[3]} and {directionParts[5]}");
+            var existingA = knownCoordinates.TryGetValue(directionParts[0], out var posA);
+            var existingB = knownCoordinates.TryGetValue(directionParts[3], out var posB);
+            var existingC = knownCoordinates.TryGetValue(directionParts[5], out var posC);
+            if (existingB && existingC)
+            {
+                x = (posB.X + posC.X) / 2;
+                y = (posB.Y + posC.Y) / 2;
+                location = directionParts[0];
+            }
+            else if (existingA && existingB)
+            {
+                x = posA.X * 2 - posB.X;
+                y = posA.Y * 2 - posB.Y;
+                location = directionParts[5];
+            }
+            else if (existingA && existingC)
+            {
+                x = posA.X * 2 - posC.X;
+                y = posA.Y * 2 - posC.Y;
+                location = directionParts[3];
+            }
+        }
+
+        Console.WriteLine($"  - Resulting coordinates: {location} at ({x}, {y})");
+        return (location, x, y);
+    }
+
+    private List<string> GetOrderedDirections(List<string> directions, List<string> locations, string solveFor)
+    {
+        var orderedDirections = new List<string>();
+
+        var keyDirections = directions.Where(x => x.Contains(solveFor, StringComparison.InvariantCultureIgnoreCase)).ToList();
+        orderedDirections.AddRange(keyDirections);
+        List<string> relevantLocations = new();
+
+        foreach (var dir in keyDirections)
+        {
+            directions.Remove(dir);
+            Console.WriteLine($"Adding locations for '{dir}'");
+            relevantLocations.AddRange(GetRelevantLocations(dir, locations));
+        }
+
+        relevantLocations = relevantLocations.Distinct().ToList();
+
+        Console.WriteLine($"relevantLocations:");
+        foreach (var loc in relevantLocations)
+        {
+            Console.WriteLine($"  - {loc}");
+        }
+
+        while (relevantLocations.Any())
+        {
+            var location = relevantLocations.First();
+            relevantLocations.Remove(location);
+            // Console.WriteLine($"Checking for location {location}");
+
+            var newDirections = directions.Where(x => x.Contains(location)).ToList();
+            orderedDirections.AddRange(newDirections);
+
+            var newLocations = newDirections.SelectMany(x => GetRelevantLocations(x, locations).Where(x => !relevantLocations.Contains(x))).ToList();
+            relevantLocations.AddRange(newLocations);
+        }
+
+        return orderedDirections;
+    }
+
+    private List<string> GetRelevantLocations(string direction, List<string> locations)
+    {
+        return direction
+            .Split(' ')
+            .Where(locations.Contains)
+            .ToList();
+    }
 }

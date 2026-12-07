@@ -39,6 +39,11 @@
 
             <div>
                 <h6>Grid</h6>
+                <ul>
+                    <li>The light with ID 1 goes at coordinates 47,30.</li>
+                    <li>The light with ID 2 goes at coordinates 29,59.</li>
+                    <li>The light with ID 3 goes at coordinates 56,35.</li>
+                </ul>
             </div>
         </div>
 
@@ -56,8 +61,6 @@
         "3-1",
         "8-3"
     };
-    private Dictionary<int, Light> TestResults = new();
-
     private Dictionary<int, Light> Lights = new();
     private Dictionary<int, int> DistanceToCorners = new();
     private Dictionary<int, List<int>> DistanceFromCorners = new();
@@ -72,7 +75,6 @@
 
         Console.WriteLine("\nSetting Corner Distances...");
         SetCornerDistances(Lights);
-        InvokeAsync(StateHasChanged);
 
         Console.Write("\nFinding Result...");
         var maxDistance = DistanceFromCorners.Keys.Max();
@@ -82,23 +84,37 @@
         return result;
     }
 
-    private long SolvePart2(List<string> inputLines) => 0;
+    private long SolvePart2(List<string> inputLines)
+    {
+        var result = 0L;
+        Lights.Clear();
+
+        Console.WriteLine("\nGetting Lights...");
+        Lights = GetLights(inputLines);
+
+        return result;
+    }
 
     private void SolveTests()
     {
-        TestResults.Clear();
+        Lights.Clear();
 
         Console.WriteLine("\nGetting Lights...");
-        TestResults = GetLights(TestInput);
+        Lights = GetLights(TestInput);
 
         Console.WriteLine("\nSetting Corner Distances...");
-        SetCornerDistances(TestResults);
-        Console.WriteLine($"\nSet Corner Distances for {DistanceToCorners.Count} / {TestResults.Count} lights");
+        SetCornerDistances(Lights);
+        Console.WriteLine($"\nSet Corner Distances for {DistanceToCorners.Count} / {Lights.Count} lights");
 
         Console.Write("\nFinding Result...");
         var maxDistance = DistanceFromCorners.Keys.Max();
         var result = DistanceFromCorners[maxDistance].FirstOrDefault();
         Console.WriteLine($" {result}");
+
+        // place the light with ID 1 at 11,20,
+        // place the light with ID 2 at 10,22,
+        // place the light with ID 3 at 12,20,
+        // then the light with ID 7 would end up at coordinates 12,22.
     }
 
     private void SetCornerDistances(Dictionary<int, Light> lights)
