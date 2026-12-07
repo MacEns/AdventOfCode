@@ -1,12 +1,259 @@
 @page "/day6"
+@using System.Diagnostics
 
 <DayTemplate Day="6" Part1Solver="SolvePart1" Part2Solver="SolvePart2">
-    <ChildContent Context="inputLines"></ChildContent>
+    <ChildContent Context="inputLines">
+
+        <button class="btn btn-primary mb-2" @onclick="SolveTests">Run Tests</button>
+
+        <div class="d-flex flex-row gap-2">
+            <div>
+                <h4>Corners</h4>
+                <table class="table table-bordered table-sm">
+                    <tbody>
+                    @foreach (var light in DistanceToCorners)
+                    {
+                        <tr>
+                            <td>@light.Key</td>
+                            <td>@light.Value</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+
+            <div>
+                <h4>Lights</h4>
+                <table class="table table-bordered table-sm">
+                    <tbody>
+                    @foreach (var light in Lights.OrderByDescending(x => x.Key))
+                    {
+                        <tr>
+                            <td>@light.Value.Id</td>
+                            <td>@string.Join(", ", light.Value.Lights?.Select(x => x.Id))</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+
+            <div>
+                <h6>Grid</h6>
+            </div>
+        </div>
+
+    </ChildContent>
 </DayTemplate>
 
 @code {
-    private long SolvePart1(List<string> inputLines) => 0;
+    private List<string> TestInput = new()
+    {
+        "7-8",
+        "6-9,8",
+        "1-4,6",
+        "5-7,6,2",
+        "9-2,4",
+        "3-1",
+        "8-3"
+    };
+    private Dictionary<int, Light> TestResults = new();
+
+    private Dictionary<int, Light> Lights = new();
+    private Dictionary<int, int> DistanceToCorners = new();
+    private Dictionary<int, List<int>> DistanceFromCorners = new();
+
+    private long SolvePart1(List<string> inputLines)
+    {
+        var result = 0L;
+        Lights.Clear();
+
+        Console.WriteLine("\nGetting Lights...");
+        Lights = GetLights(inputLines);
+
+        Console.WriteLine("\nSetting Corner Distances...");
+        SetCornerDistances(Lights);
+        InvokeAsync(StateHasChanged);
+
+        Console.Write("\nFinding Result...");
+        var maxDistance = DistanceFromCorners.Keys.Max();
+        result = DistanceFromCorners[maxDistance].FirstOrDefault();
+        Console.WriteLine($" {result}");
+
+        return result;
+    }
 
     private long SolvePart2(List<string> inputLines) => 0;
 
+    private void SolveTests()
+    {
+        TestResults.Clear();
+
+        Console.WriteLine("\nGetting Lights...");
+        TestResults = GetLights(TestInput);
+
+        Console.WriteLine("\nSetting Corner Distances...");
+        SetCornerDistances(TestResults);
+        Console.WriteLine($"\nSet Corner Distances for {DistanceToCorners.Count} / {TestResults.Count} lights");
+
+        Console.Write("\nFinding Result...");
+        var maxDistance = DistanceFromCorners.Keys.Max();
+        var result = DistanceFromCorners[maxDistance].FirstOrDefault();
+        Console.WriteLine($" {result}");
+    }
+
+    private void SetCornerDistances(Dictionary<int, Light> lights)
+    {
+        DistanceToCorners.Clear();
+        var corners = lights.Values.Where(x => x.IsCorner).ToList();
+
+        List<Light> nextLights = corners;
+        while (nextLights.Any())
+        {
+            Console.WriteLine($"\n{DistanceToCorners.Count} corner distances set, {nextLights.Count} lights to process...");
+            var current = nextLights.First();
+            nextLights.Remove(current);
+            if (DistanceToCorners.ContainsKey(current.Id))
+            {
+                Console.WriteLine($"    - Light {current.Id} already processed, skipping...");
+                continue;
+            }
+
+            SetCornerDistance(current);
+            nextLights.AddRange(current.Lights.Where(x => !DistanceToCorners.ContainsKey(x.Id)));
+        }
+    }
+
+    private void SetCornerDistance(Light light)
+    {
+        var distance = 0;
+
+        if (!light.Lights.Any())
+        {
+            Console.WriteLine($"    - Light {light.Id} has no connected lights => Max Value");
+            distance = int.MaxValue;
+        }
+        else if (light.IsCorner)
+        {
+            Console.WriteLine($"    - Light {light.Id} is a corner => Distance is 0");
+            distance = 0;
+        }
+        else if (light.Lights.Any(x => x.IsCorner))
+        {
+            Console.WriteLine($"    - Light {light.Id} is connected to a corner => Distance is 1");
+            distance = 1;
+        }
+        else if (light.Lights.Any(x => DistanceToCorners.ContainsKey(x.Id)))
+        {
+            distance = light.Lights.Where(x => DistanceToCorners.ContainsKey(x.Id)).Min(x => DistanceToCorners[x.Id]) + 1;
+            Console.WriteLine($"    - Light {light.Id} Using neighbour distance + 1 => Distance is {distance}");
+        }
+        else
+        {
+            distance = light.Lights.Min(DistanceToCorner) + 1;
+            Console.WriteLine($"    - Light {light.Id} No neighbour distance found => Distance is {distance}");
+        }
+
+        DistanceToCorners.TryAdd(light.Id, distance);
+
+        if (!DistanceFromCorners.ContainsKey(distance))
+        {
+            DistanceFromCorners[distance] = new List<int>();
+        }
+        DistanceFromCorners[distance].Add(light.Id);
+    }
+
+    private int DistanceToCorner(Light light)
+    {
+        if (DistanceToCorners.TryGetValue(light.Id, out var cornerDistance))
+        {
+            return cornerDistance;
+        }
+
+        if (!light.Lights.Any())
+        {
+            return int.MaxValue;
+        }
+
+        if (light.IsCorner)
+        {
+            DistanceToCorners[light.Id] = 0;
+            return 0;
+        }
+
+        if (light.Lights.Any(x => x.IsEdge))
+        {
+            var edgeDistance = light.Lights.Where(x => x.IsEdge).Min(DistanceToCorner) + 1;
+            DistanceToCorners[light.Id] = edgeDistance;
+            return edgeDistance;
+        }
+
+        var distance = light.Lights.Min(DistanceToCorner) + 1;
+        DistanceToCorners[light.Id] = distance;
+        return distance;
+    }
+
+    private Dictionary<int, Light> GetLights(List<string> inputLines)
+    {
+        var timer = Stopwatch.StartNew();
+        var connections = new Dictionary<int, HashSet<int>>();
+        var lights = new Dictionary<int, Light>();
+
+        foreach (var line in inputLines)
+        {
+            var parts = line.Split('-', ',');
+            var key = int.Parse(parts[0]);
+            var values = parts.Skip(1).Select(int.Parse).ToList();
+
+            if (!connections.ContainsKey(key))
+            {
+                connections[key] = new HashSet<int>();
+            }
+
+            if (!lights.ContainsKey(key))
+            {
+                lights[key] = new Light { Id = key };
+            }
+
+            connections[key].UnionWith(values);
+
+            foreach (var value in values)
+            {
+                if (!connections.ContainsKey(value))
+                {
+                    connections[value] = new HashSet<int>();
+                }
+
+                connections[value].Add(key);
+
+                if (!lights.ContainsKey(value))
+                {
+                    lights[value] = new Light { Id = value };
+                }
+            }
+        }
+
+        foreach (var light in lights.Values)
+        {
+            var connectedIds = connections.TryGetValue(light.Id, out var ids) ? ids : new HashSet<int>();
+            light.Lights = connectedIds.Select(x => lights[x]).ToList();
+        }
+
+        var runTime = timer.Elapsed;
+        Console.WriteLine($"Parsed input ({inputLines.Count} lines) into Lights in {runTime.TotalMilliseconds} ms");
+        return lights;
+    }
+
+    private class Light
+    {
+        public int Id { get; set; }
+        public List<Light> Lights { get; set; } = new();
+
+        public bool IsCorner => Lights.Count == 2;
+        public bool IsEdge => Lights.Count == 3;
+
+        // public Light North { get; set; }
+        // public Light South { get; set; }
+        // public Light East { get; set; }
+        // public Light West { get; set; }
+    }
 }
