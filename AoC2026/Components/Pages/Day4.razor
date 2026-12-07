@@ -105,10 +105,33 @@
             }
             else
             {
-
+                var current = string.Empty;
+                for (var i = 0; i < Length; i++)
+                {
+                    if (Input[i] == '?')
+                    {
+                        var nextChar = DistinctChars[(i + 1) % DistinctChars.Count];
+                        instructions.Add(nextChar);
+                    }
+                    else
+                    {
+                        instructions.Add(Input[i]);
+                    }
+                }
             }
 
             return (string.Join(string.Empty, instructions), instructions.Count);
+        }
+
+        private string PrintSequence(string sequence, int length)
+        {
+            var result = string.Empty;
+            for (var i = 0; i < length; i++)
+            {
+                result += sequence[i % sequence.Length];
+            }
+
+            return result;
         }
     }
 }

@@ -48,7 +48,7 @@
     {
         var result = 0L;
 
-        var microwave = new Microwave(inputLines.FirstOrDefault() ?? string.Empty);
+        var microwave = new Microwave(inputLines.FirstOrDefault() ?? string.Empty, 3);
         var results = microwave.Solve();
         result = results.Sum(x => x.Item1);
 
@@ -59,9 +59,33 @@
     {
         var result = 0L;
 
-        var microwave = new Microwave(inputLines.FirstOrDefault() ?? string.Empty, 99999);
-        var results = microwave.Solve();
-        result = results.Sum(x => x.Item1);
+        var buttons = inputLines.First().Split(' ').Select(b => new Button(b)).ToList();
+
+        List<int> values = new() { 0 };
+        var newValues = buttons.Select(x => int.Parse(x.Apply("0"))).ToList();
+        values.AddRange(newValues);
+        values = values.Distinct().ToList();
+
+        var newValueAdded = true;
+        while (newValueAdded)
+        {
+            newValueAdded = false;
+            var currentValues = new List<int>();
+            foreach (var button in buttons)
+            {
+                var buttonValues = values.Select(x => int.Parse(button.Apply(x.ToString()))).ToList();
+                if (buttonValues.Any(x => !values.Contains(x)))
+                {
+                    newValueAdded = true;
+                }
+                currentValues.AddRange(buttonValues);
+            }
+
+            values.AddRange(currentValues);
+            values = values.Distinct().ToList();
+        }
+
+        result = values.Sum();
 
         return result;
     }
@@ -157,11 +181,11 @@
 
         public string Apply(string current)
         {
-            // Console.Write($"  Applying [{Raw}] to {current}");
+            // Console.WriteLine($"  Applying [{Raw}] to {current}");
             var result = OpCode switch
             {
                 OpCode.Append => current == "0" ? Raw : current + Raw,
-                OpCode.Multiply => (long.Parse(current) * long.Parse(Raw.TrimStart('*'))).ToString(),
+                OpCode.Multiply => current == "0" ? "0" : (long.Parse(current) * long.Parse(Raw.TrimStart('*'))).ToString(),
                 OpCode.Divide => (long.Parse(current) / long.Parse(Raw.TrimStart('/'))).ToString(),
                 OpCode.Replace => Replace(current, Raw),
                 OpCode.Octal => DecimalToOctal(current),
