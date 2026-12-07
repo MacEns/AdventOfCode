@@ -188,44 +188,52 @@
             .Index()
             .ToDictionary(i => i.Index, i => i.Item);
 
-        List<Line> lines = new();
+        var remainingTrees = trees.ToDictionary(x => x.Key, x => x.Value);
         for (int i = 0; i < trees.Count; i++)
         {
+            var tree1 = trees[i];
             for (int j = i + 1; j < trees.Count; j++)
             {
-                lines.Add(new(trees[i].X, trees[i].Y, trees[j].X, trees[j].Y));
-            }
-        }
+                var tree2 = trees[j];
+                var changeX = tree2.X - tree1.X;
+                var changeY = tree2.Y - tree1.Y;
 
-        var remainingLines = lines.ToList();
-        foreach (var line in lines)
-        {
-            remainingLines.Remove(line);
-            var possibleLines = remainingLines
-                .Where(x => x.HasPoint(line.X1, line.Y1) || x.HasPoint(line.X2, line.Y2))
-                .Where(x => Math.Abs(x.Distance() - line.Distance()) < 0.01)
-                .ToList();
-
-            if (possibleLines.Count == 2)
-            {
-                var line1 = possibleLines[0];
-                var line2 = possibleLines[1];
-
-                (int X, int Y) endpoint1 = line.HasPoint(line1.X1, line1.Y1) ? (line1.X2, line1.Y2) : (line1.X1, line1.Y1);
-                (int X, int Y) endpoint2 = line.HasPoint(line2.X1, line2.Y1) ? (line2.X2, line2.Y2) : (line2.X1, line2.Y1);
-
-                var line3 = remainingLines.FirstOrDefault(x => x.HasPoint(endpoint1.X, endpoint1.Y) && x.HasPoint(endpoint2.X, endpoint2.Y) && Math.Abs(x.Distance() - line.Distance()) < 0.01);
-                if (line3 != null)
+                if (trees.Any(x => x.Value.X == tree1.X - changeY && x.Value.Y == tree1.Y + changeX))
                 {
-                    var square = new Square(line, line1, line2, line3);
-                    Console.WriteLine(square.ToString());
-                    squares.Add(square);
+                    var tree3 = trees.First(x => x.Value.X == tree1.X - changeY && x.Value.Y == tree1.Y + changeX).Value;
+                    if (trees.Any(x => x.Value.X == tree3.X + changeX && x.Value.Y == tree3.Y + changeY))
+                    {
+                        var tree4 = trees.First(x => x.Value.X == tree3.X + changeX && x.Value.Y == tree3.Y + changeY).Value;
+                        var square = new Square(
+                            new Line(tree1.X, tree1.Y, tree2.X, tree2.Y),
+                            new Line(tree2.X, tree2.Y, tree3.X, tree3.Y),
+                            new Line(tree3.X, tree3.Y, tree4.X, tree4.Y),
+                            new Line(tree4.X, tree4.Y, tree1.X, tree1.Y));
+                        Console.WriteLine(square.ToString());
+                        squares.Add(square);
+                    }
+                }
+
+                if (trees.Any(x => x.Value.X == tree1.X + changeY && x.Value.Y == tree1.Y - changeX))
+                {
+                    var tree3 = trees.First(x => x.Value.X == tree1.X + changeY && x.Value.Y == tree1.Y - changeX).Value;
+                    if (trees.Any(x => x.Value.X == tree3.X + changeX && x.Value.Y == tree3.Y + changeY))
+                    {
+                        var tree4 = trees.First(x => x.Value.X == tree3.X + changeX && x.Value.Y == tree3.Y + changeY).Value;
+                        var square = new Square(
+                            new Line(tree1.X, tree1.Y, tree2.X, tree2.Y),
+                            new Line(tree2.X, tree2.Y, tree3.X, tree3.Y),
+                            new Line(tree3.X, tree3.Y, tree4.X, tree4.Y),
+                            new Line(tree4.X, tree4.Y, tree1.X, tree1.Y));
+                        Console.WriteLine(square.ToString());
+                        squares.Add(square);
+                    }
                 }
             }
         }
 
         return squares
-            // .DistinctBy(x => x.Id)
+            .DistinctBy(x => x.Id)
             .ToList();
     }
 
@@ -242,7 +250,7 @@
 
     private void SolveP2Tests()
     {
-        foreach (var (i, test) in Part2Tests.Take(3).Index())
+        foreach (var (i, test) in Part2Tests.Skip(4).Index())
         {
             Console.WriteLine($"\n\nRunning Test {i + 1}");
             test.TreePositions = GetTreePositions(test.InputLines);
