@@ -1,12 +1,256 @@
 @page "/day8"
 
 <DayTemplate Day="8" Part1Solver="SolvePart1" Part2Solver="SolvePart2">
-    <ChildContent Context="inputLines"></ChildContent>
+    <ChildContent Context="inputLines">
+        <div class="d-flex flex-row gap-2 mb-2">
+            <button class="btn btn-primary btn-sm" @onclick="SolvePart1Tests">Run Test 1</button>
+            <button class="btn btn-primary btn-sm" @onclick="SolvePart2Tests">Run Test 2</button>
+        </div>
+
+        <table class="table table-bordered table-sm">
+            <thead>
+            <tr>
+                <th></th>
+                @foreach (var (i, c) in Part1TestPasswordString.Index())
+                {
+                    <th>@i</th>
+                }
+            </tr>
+            </thead>
+            <tbody>
+            <tr>
+                <th>P1 Password</th>
+                @foreach (var (i, c) in Part1TestPasswordString.Index())
+                {
+                    <td class="@(c == Part1TestPasswordExpected[i] ? "text-success" : "text-danger")">@c</td>
+                }
+            </tr>
+            <tr>
+                <th>Pass Exp</th>
+                @foreach (var (i, c) in Part1TestPasswordExpected.Index())
+                {
+                    <td class="@(Part1TestPasswordString.Length > i && c == Part1TestPasswordString[i] ? "text-success" : "text-danger")">@c</td>
+                }
+            </tr>
+            <tr>
+                <th>Result</th>
+                @foreach (var (i, c) in Part1TestResult.Index())
+                {
+                    <td class="@(c == Part1TestResultExpected[i] ? "text-success" : "text-danger")">@c</td>
+                }
+            </tr>
+            <tr>
+                <th>Exp</th>
+                @foreach (var (i, c) in Part1TestResultExpected.Index())
+                {
+                    <td class="@(Part1TestResult.Length > i && c == Part1TestResult[i] ? "text-success" : "text-danger")">@c</td>
+                }
+            </tr>
+
+            <tr></tr>
+
+            <tr>
+                <th>P2 Test Result</th>
+                @foreach (var (i, c) in Part2TestResult.Index())
+                {
+                    <td class="@(c == Part2TestResultExpected[i] ? "text-success" : "text-danger")">@c</td>
+                }
+            </tr>
+            <tr>
+                <th>P2 Test Exp</th>
+                @foreach (var (i, c) in Part2TestResultExpected.Index())
+                {
+                    <td class="@(c == Part2TestResultExpected[i] ? "text-success" : "text-danger")">@c</td>
+                }
+            </tr>
+            </tbody>
+        </table>
+
+        <table class="table table-bordered table-sm">
+            <thead>
+            <tr>
+                <th>Seed</th>
+                <th>Start</th>
+                <th>Length</th>
+                <th>Password</th>
+                <th>Result</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr>
+                <td>@TestSeed</td>
+                <td>@TestStart</td>
+                <td>@TestLength</td>
+                <td>
+                    @foreach (var (i, c) in Part1TestPasswordString.Index())
+                    {
+                        <span class="@(c == Part1TestPasswordExpected[i] ? "text-success" : "text-danger")">@c</span>
+                    }
+                </td>
+                <td>
+                    @foreach (var (i, c) in Part1TestResult.Index())
+                    {
+                        <span class="@(c == Part1TestResultExpected[i] ? "text-success" : "text-danger")">@c</span>
+                    }
+                </td>
+            </tr>
+
+            <tr>
+                <td>@Seed</td>
+                <td>@PasswordStart</td>
+                <td>@PasswordLength</td>
+                <td>@Part1PasswordString</td>
+                <td>@Part1Result</td>
+            </tr>
+            </tbody>
+        </table>
+
+        <div class="d-flex flex-row gap-2">
+            <div>
+                <h4>Part 1</h4>
+                <p>Result: @Part1Result</p>
+                <p>Test Result: @Part1TestResult</p>
+            </div>
+
+            <div>
+                <h4>Part 2</h4>
+                <p>Result: @Part2Result</p>
+            </div>
+        </div>
+    </ChildContent>
 </DayTemplate>
 
 @code {
-    private long SolvePart1(List<string> inputLines) => 0;
+    private string Seed { get; set; }
+    private long PasswordStart { get; set; }
+    private int PasswordLength { get; set; }
+    private string Part1PasswordString { get; set; } = string.Empty;
+    private string Part1Result { get; set; } = string.Empty;
+    private string Part2PasswordString { get; set; } = string.Empty;
+    private string Part2Result { get; set; } = string.Empty;
 
-    private long SolvePart2(List<string> inputLines) => 0;
+    private string TestSeed { get; set; }
+    private long TestStart { get; set; }
+    private int TestLength { get; set; }
+    private string Part1TestPasswordString { get; set; } = string.Empty;
+    private string Part1TestPasswordExpected => "abcdeacbedccaedebcaecdebcaaccdebcdeaccdebbedeaccdeacbedeaccdceacbedeacc";
+    private string Part1TestResultExpected => "dceacbed";
+    private string Part1TestResult { get; set; } = string.Empty;
 
+    private string Part2TestPasswordString { get; set; } = string.Empty;
+    private string Part2TestResultExpected => "edebcaac";
+    private string Part2TestResult { get; set; } = string.Empty;
+    private List<string> TestData => new()
+    {
+        "Seed: abcde",
+        "Password start: 60",
+        "Password length: 8",
+    };
+
+    private long SolvePart1(List<string> inputLines)
+    {
+        var result = 0;
+
+        (Seed, PasswordStart, PasswordLength) = ParseInput(inputLines);
+
+        Part1PasswordString = ExpandSeed(Seed, PasswordStart, PasswordLength);
+        Part1Result = ReadPassword(Part1PasswordString, PasswordStart, PasswordLength);
+        return result;
+    }
+
+    private void SolvePart1Tests()
+    {
+        TestSeed = string.Empty;
+        TestStart = 0;
+        TestLength = 0;
+        Part1TestPasswordString = string.Empty;
+        Part1TestResult = string.Empty;
+
+        (TestSeed, TestStart, TestLength) = ParseInput(TestData);
+
+        Part1TestPasswordString = ExpandSeed(TestSeed, TestStart, TestLength);
+        Part1TestResult = ReadPassword(Part1TestPasswordString, TestStart, TestLength);
+    }
+
+    private string ExpandSeed(string seed, long start, int length)
+    {
+        string result = seed;
+
+        int i = 1;
+        while (result.Length < start + length)
+        {
+            var copyLetters = result.Skip(i - 1).Take(i);
+            var reversed = copyLetters.Reverse();
+            result +=  new string(reversed.ToArray());
+            i++;
+        }
+
+        return result;
+    }
+
+    private string ReadPassword(string password, long start, int length) => password.Substring((int)(start - 1), length);
+
+    private string ReadPassword2(string seed, long start, int length)
+    {
+        string result = seed;
+
+        var copyCount = 1;
+        var removed = 0L;
+
+        while (result.Length + removed < start + length)
+        {
+            var copyLetters = result.Take(copyCount);
+            var reversed = copyLetters.Reverse();
+            result += new string(reversed.ToArray());
+            result = result[1..];
+
+            removed += 1;
+            copyCount++;
+
+            if (copyCount % 100 == 0)
+            {
+                Console.WriteLine($"copyCount: {copyCount} | {result.Length + removed} / {start + length} ({((result.Length + removed) / (start + length)):F} %)");
+            }
+        }
+
+        return result.Substring((int)(start - removed - 1), length);
+    }
+
+    private long SolvePart2(List<string> inputLines)
+    {
+        var result = 0;
+
+        (Seed, PasswordStart, PasswordLength) = ParseInput(inputLines);
+
+        var start = PasswordStart + 100000000000000;
+        Part2Result = ReadPassword2(Seed, start, PasswordLength);
+
+        Console.WriteLine($"Part2Result: {Part2Result}");
+        return result;
+    }
+
+    private void SolvePart2Tests()
+    {
+        TestSeed = string.Empty;
+        TestStart = 0;
+        TestLength = 0;
+        Part2TestPasswordString = string.Empty;
+        Part2TestResult = string.Empty;
+
+        (TestSeed, TestStart, TestLength) = ParseInput(TestData);
+        var start = TestStart + 100000000000000;
+        Part2TestResult = ReadPassword2(TestSeed, start, TestLength);
+        Console.WriteLine($"Part2TestResult: {Part2TestResult}");
+    }
+
+    private (string Seed, long Start, int Length) ParseInput(List<string> inputLines)
+    {
+        // Seed: nctkdbwv
+        // Password start: 1313
+        // Password length: 16
+        var seed = inputLines[0].Split(": ")[1];
+        var start = int.Parse(inputLines[1].Split(": ")[1]);
+        var length = int.Parse(inputLines[2].Split(": ")[1]);
+        return (seed, start, length);
+    }
 }
