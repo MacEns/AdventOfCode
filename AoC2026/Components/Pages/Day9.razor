@@ -1,12 +1,374 @@
 @page "/day9"
 
 <DayTemplate Day="9" Part1Solver="SolvePart1" Part2Solver="SolvePart2">
-    <ChildContent Context="inputLines"></ChildContent>
+    <ChildContent Context="inputLines">
+
+        <button class="btn btn-primary btn-sm" @onclick="SolvePart1Tests">Run Part 1 Tests</button>
+
+        <div class="d-flex flex-column mt-2">
+            <div class="d-flex flex-row gap-5">
+                <div class="d-flex flex-column">
+                    <h4 class="mb-0">Test 1</h4>
+                    @TestDisplay(TestInput1, TestAnswer1, TestOutput1, TestGrid1, TestResult1)
+                </div>
+
+                <div class="d-flex flex-column">
+                    <h4 class="mb-0">Test 2</h4>
+                    @TestDisplay(TestInput2, TestAnswer2, TestOutput2, TestGrid2, TestResult2)
+                </div>
+            </div>
+
+            <hr/>
+
+            @* <h4 class="mb-0">Part 1</h4> *@
+            @* @TestDisplay(inputLines, 0, new(), Grid, Part1Result) *@
+        </div>
+    </ChildContent>
 </DayTemplate>
 
 @code {
-    private long SolvePart1(List<string> inputLines) => 0;
+    private List<string> TestInput1 => new()
+    {
+        "...#..",
+        "......",
+        "F...F.",
+        "L..7..",
+        "......",
+        "...#..",
+    };
+    private List<string> TestOutput1 => new()
+    {
+        "F-7#F7",
+        "L.....",
+        "F..JF.",
+        "L..7..",
+        "F.....",
+        "L-J#LJ",
+    };
+    private Dictionary<(int X, int Y), char> TestGrid1 { get; set; } = new();
 
-    private long SolvePart2(List<string> inputLines) => 0;
+    private long TestResult1 { get; set; } = 0;
+    private long TestAnswer1 => 290521L;
+
+    private List<string> TestInput2 => new()
+    {
+        "..........",
+        ".|.F..|...",
+        "..|....-..",
+        "...L.F-..J",
+        "L...#...-.",
+        ".....-...|",
+        "..7#L..|..",
+        "|.........",
+        "..||..-.-.",
+        "..........",
+    };
+    private List<string> TestOutput2 => new()
+    {
+        "F7F-.....7",
+        "|||F..|L..",
+        "..||FJL-..",
+        "...LJF-..J",
+        "L..7#L..-7",
+        "F..JF-.F7|",
+        "|F7#L..|||",
+        "|||F...JLJ",
+        "||||..---7",
+        "LJLJL----J",
+    };
+    private Dictionary<(int X, int Y), char> TestGrid2 { get; set; } = new();
+    private long TestResult2 { get; set; } = 0;
+    private long TestAnswer2 => 1853455L;
+
+    private Dictionary<(int X, int Y), char> Grid { get; set; } = new();
+    private long Part1Result { get; set; } = 0;
+    private long Part2Result { get; set; } = 0;
+
+    private long SolvePart1(List<string> inputLines)
+    {
+        Grid = new();
+        Grid = SolveGrid(ParseInput(inputLines));
+        Part1Result = TimeToPrint(Grid);
+        return Part1Result;
+    }
+
+    private long SolvePart2(List<string> inputLines)
+    {
+        Grid = new();
+        Grid = ParseInput(inputLines);
+
+        return Part2Result;
+    }
+
+    private void SolvePart1Tests()
+    {
+        TestGrid1 = new();
+        TestResult1 = 0;
+        TestGrid1 = SolveGrid(ParseInput(TestInput1));
+        TestResult1 = TimeToPrint(TestGrid1);
+
+        TestGrid2 = new();
+        TestResult2 = 0;
+        TestGrid2 = SolveGrid(ParseInput(TestInput2));
+        TestResult2 = TimeToPrint(TestGrid2);
+    }
+
+    private Dictionary<(int X, int Y), char> SolveGrid(Dictionary<(int X, int Y), char> grid)
+    {
+        var result = grid.ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+
+        var maxY = result.Keys.Max(k => k.Y);
+        var maxX = result.Keys.Max(k => k.X);
+
+        var stateChanged = true;
+        var loopCount = 0;
+        while (stateChanged)
+        {
+            stateChanged = false;
+            for (var y = 0; y <= maxY; y++)
+            {
+                for (var x = 0; x <= maxX; x++)
+                {
+                    var pos = (x, y);
+                    var cell = result.ContainsKey(pos) ? result[pos] : ' ';
+                    if (cell != '.' || cell == '#')
+                    {
+                        continue;
+                    }
+
+                    if (RightCellCompatible(pos, result) && BottomCellCompatible(pos, result) && !LeftCellCompatible(pos, result) && !TopCellCompatible(pos, result))
+                    {
+                        result[pos] = 'F';
+                        stateChanged = true;
+                        continue;
+                    }
+                    else if (LeftCellCompatible(pos, result) && BottomCellCompatible(pos, result) && !TopCellCompatible(pos, result) && !RightCellCompatible(pos, result))
+                    {
+                        result[pos] = '7';
+                        stateChanged = true;
+                        continue;
+                    }
+                    else if (RightCellCompatible(pos, result) && TopCellCompatible(pos, result) && !LeftCellCompatible(pos, result) && !BottomCellCompatible(pos, result))
+                    {
+                        result[pos] = 'L';
+                        stateChanged = true;
+                        continue;
+                    }
+                    else if (LeftCellCompatible(pos, result) && TopCellCompatible(pos, result) && !RightCellCompatible(pos, result) && !BottomCellCompatible(pos, result))
+                    {
+                        result[pos] = 'J';
+                        stateChanged = true;
+                        continue;
+                    }
+
+                    if (LeftCellCompatible(pos, result)
+                        && RightCellCompatible(pos, result)
+                        && ((CellLeft(pos, result) != '.' && CellRight(pos, result) != '.') || (!TopCellCompatible(pos, result) && !BottomCellCompatible(pos, result))))
+                    {
+                        result[pos] = '-';
+                        stateChanged = true;
+                        continue;
+                    }
+                    else if (TopCellCompatible(pos, result)
+                             && BottomCellCompatible(pos, result)
+                             && ((CellAbove(pos, result) != '.' && CellBelow(pos, result) != '.') || (!LeftCellCompatible(pos, result) && !RightCellCompatible(pos, result))))
+                    {
+                        result[pos] = '|';
+                        stateChanged = true;
+                        continue;
+                    }
+                    else if (TopCellCompatible(pos, result)
+                             && LeftCellCompatible(pos, result)
+                             && ((CellAbove(pos, result) != '.' && CellLeft(pos, result) != '.') || (!BottomCellCompatible(pos, result) && !RightCellCompatible(pos, result))))
+                    {
+                        result[pos] = 'J';
+                        stateChanged = true;
+                        continue;
+                    }
+                    else if (TopCellCompatible(pos, result)
+                             && RightCellCompatible(pos, result)
+                             && ((CellAbove(pos, result) != '.' && CellRight(pos, result) != '.') || (!BottomCellCompatible(pos, result) && !LeftCellCompatible(pos, result))))
+                    {
+                        result[pos] = 'L';
+                        stateChanged = true;
+                        continue;
+                    }
+                    else if (BottomCellCompatible(pos, result)
+                             && LeftCellCompatible(pos, result)
+                             && ((CellBelow(pos, result) != '.' && CellLeft(pos, result) != '.') || (!TopCellCompatible(pos, result) && !RightCellCompatible(pos, result))))
+                    {
+                        result[pos] = '7';
+                        stateChanged = true;
+                        continue;
+                    }
+                    else if (BottomCellCompatible(pos, result)
+                             && RightCellCompatible(pos, result)
+                             && ((CellBelow(pos, result) != '.' && CellRight(pos, result) != '.') || (!TopCellCompatible(pos, result) && !LeftCellCompatible(pos, result))))
+                    {
+                        result[pos] = 'F';
+                        stateChanged = true;
+                        continue;
+                    }
+
+                    result[pos] = cell;
+                } // End X
+            } // End Y
+
+            loopCount++;
+
+            if (loopCount > 1000)
+            {
+                Console.WriteLine($"Breaking after {loopCount} loops to prevent infinite loop.");
+                break;
+            }
+        } // while
+
+        return result;
+    }
+
+    private Dictionary<(int X, int Y), char> ParseInput(List<string> inputLines)
+    {
+        var grid = new Dictionary<(int X, int Y), char>();
+        foreach (var (y, line) in inputLines.Index())
+        {
+            foreach (var (x, c) in line.Index())
+            {
+                grid.Add((x, y), c);
+            }
+        }
+
+        return grid;
+    }
+
+    private long TimeToPrint(Dictionary<(int X, int Y), char> grid)
+    {
+        var result = 0L;
+        foreach (var trace in grid)
+        {
+            result += PositionFactor(trace.Key.X, trace.Key.Y) * TimePerChar(trace.Value);
+        }
+
+        return result;
+    }
+
+    private int TimePerChar(char c) => c switch
+    {
+        '|' => 2,
+        '-' => 3,
+        'F' => 5,
+        '7' => 7,
+        'L' => 11,
+        'J' => 13,
+        _ => 0,
+    };
+    private bool IsValidChar(char c) => c switch
+    {
+        '|' => true,
+        '-' => true,
+        'F' => true,
+        '7' => true,
+        'L' => true,
+        'J' => true,
+        _ => false,
+    };
+    private bool LeftCellCompatible((int x, int y) pos, Dictionary<(int X, int Y), char> grid) => grid.ContainsKey((pos.x - 1, pos.y)) && RightEdgeOpen(CellLeft(pos, grid));
+    private bool RightCellCompatible((int x, int y) pos, Dictionary<(int X, int Y), char> grid) => grid.ContainsKey((pos.x + 1, pos.y)) && LeftEdgeOpen(CellRight(pos, grid));
+    private bool BottomCellCompatible((int x, int y) pos, Dictionary<(int X, int Y), char> grid) => grid.ContainsKey((pos.x, pos.y + 1)) && TopEdgeOpen(CellBelow(pos, grid));
+    private bool TopCellCompatible((int x, int y) pos, Dictionary<(int X, int Y), char> grid) => grid.ContainsKey((pos.x, pos.y - 1)) && BottomEdgeOpen(CellAbove(pos, grid));
+
+    private char CellAbove((int x, int y) pos, Dictionary<(int X, int Y), char> grid) => grid.ContainsKey((pos.x, pos.y - 1)) ? grid[(pos.x, pos.y - 1)] : 'X';
+    private char CellBelow((int x, int y) pos, Dictionary<(int X, int Y), char> grid) => grid.ContainsKey((pos.x, pos.y + 1)) ? grid[(pos.x, pos.y + 1)] : 'X';
+    private char CellLeft((int x, int y) pos, Dictionary<(int X, int Y), char> grid) => grid.ContainsKey((pos.x - 1, pos.y)) ? grid[(pos.x - 1, pos.y)] : 'X';
+    private char CellRight((int x, int y) pos, Dictionary<(int X, int Y), char> grid) => grid.ContainsKey((pos.x + 1, pos.y)) ? grid[(pos.x + 1, pos.y)] : 'X';
+
+    private bool LeftEdgeOpen(char c) => c switch
+    {
+        '.' => true,
+        '-' => true,
+        '7' => true,
+        'J' => true,
+        _ => false,
+    };
+    private bool RightEdgeOpen(char c) => c switch
+    {
+        '.' => true,
+        '-' => true,
+        'F' => true,
+        'L' => true,
+        _ => false,
+    };
+    private bool TopEdgeOpen(char c) => c switch
+    {
+        '.' => true,
+        '|' => true,
+        'J' => true,
+        'L' => true,
+        _ => false,
+    };
+    private bool BottomEdgeOpen(char c) => c switch
+    {
+        '.' => true,
+        '|' => true,
+        'F' => true,
+        '7' => true,
+        _ => false,
+    };
+
+    private long PositionFactor(int x, int y) => 1L + y + x * 1000;
+
+    private RenderFragment TestDisplay(List<string> input, long answer, List<string> output, Dictionary<(int X, int Y), char> grid, long result)
+    {
+        var fontSize = input.Count() <= 10 ? "12px" : "7px";
+        var cellSize = input.Count() <= 10 ? "25px" : "15px";
+
+        return @<text>
+             <div class="d-flex flex-row font-monospace gap-3 mb-4"  style="font-size: @fontSize;">
+                 <div class="d-flex flex-column">
+                     <h5>Input</h5>
+                     @foreach (var line in input)
+                     {
+                         <div class="d-flex flex-row">
+                             @foreach (var c in line)
+                             {
+                                 <div class="border text-center" style="width: @cellSize; height: @cellSize;">@c</div>
+                             }
+                         </div>
+                     }
+                 </div>
+
+                 <div class="d-flex flex-column">
+                     <h5>Expected: @answer</h5>
+                     @foreach (var line in output)
+                     {
+                         <div class="d-flex flex-row">
+                             @foreach (var c in line)
+                             {
+                                 <div class="border text-center" style="width: @cellSize; height: @cellSize;">@c</div>
+                             }
+                         </div>
+                     }
+                 </div>
+
+                 <div class="d-flex flex-column">
+                     <h5>Result: @result</h5>
+                     @foreach (var line in grid.GroupBy(x => x.Key.Y).OrderBy(x => x.Key))
+                     {
+                         <div class="d-flex flex-row">
+                             @foreach (var c in line)
+                             {
+                                 var cellClass = input.Count > c.Key.Y && input[c.Key.Y].Length > c.Key.X && c.Value == input[c.Key.Y][c.Key.X] && IsValidChar(c.Value)
+                                     ? string.Empty
+                                     : output.Count > c.Key.Y && output[c.Key.Y].Length > c.Key.X && c.Value == output[c.Key.Y][c.Key.X]
+                                         ? "bg-success"
+                                         : "bg-danger";
+                                 <div class="@cellClass border text-center" style="width: @cellSize; height: @cellSize;">@c.Value</div>
+                             }
+                         </div>
+                     }
+                 </div>
+             </div>
+         </text>;
+    }
+
 
 }

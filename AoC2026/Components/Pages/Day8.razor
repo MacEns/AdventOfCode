@@ -8,30 +8,7 @@
         </div>
 
         <table class="table table-bordered table-sm">
-            <thead>
-            <tr>
-                <th></th>
-                @foreach (var (i, c) in Part1TestPasswordString.Index())
-                {
-                    <th>@i</th>
-                }
-            </tr>
-            </thead>
             <tbody>
-            <tr>
-                <th>P1 Password</th>
-                @foreach (var (i, c) in Part1TestPasswordString.Index())
-                {
-                    <td class="@(c == Part1TestPasswordExpected[i] ? "text-success" : "text-danger")">@c</td>
-                }
-            </tr>
-            <tr>
-                <th>Pass Exp</th>
-                @foreach (var (i, c) in Part1TestPasswordExpected.Index())
-                {
-                    <td class="@(Part1TestPasswordString.Length > i && c == Part1TestPasswordString[i] ? "text-success" : "text-danger")">@c</td>
-                }
-            </tr>
             <tr>
                 <th>Result</th>
                 @foreach (var (i, c) in Part1TestResult.Index())
@@ -47,7 +24,7 @@
                 }
             </tr>
 
-            <tr></tr>
+            <tr><td></td></tr>
 
             <tr>
                 <th>P2 Test Result</th>
@@ -66,44 +43,6 @@
             </tbody>
         </table>
 
-        <table class="table table-bordered table-sm">
-            <thead>
-            <tr>
-                <th>Seed</th>
-                <th>Start</th>
-                <th>Length</th>
-                <th>Password</th>
-                <th>Result</th>
-            </tr>
-            </thead>
-            <tbody>
-            <tr>
-                <td>@TestSeed</td>
-                <td>@TestStart</td>
-                <td>@TestLength</td>
-                <td>
-                    @foreach (var (i, c) in Part1TestPasswordString.Index())
-                    {
-                        <span class="@(c == Part1TestPasswordExpected[i] ? "text-success" : "text-danger")">@c</span>
-                    }
-                </td>
-                <td>
-                    @foreach (var (i, c) in Part1TestResult.Index())
-                    {
-                        <span class="@(c == Part1TestResultExpected[i] ? "text-success" : "text-danger")">@c</span>
-                    }
-                </td>
-            </tr>
-
-            <tr>
-                <td>@Seed</td>
-                <td>@PasswordStart</td>
-                <td>@PasswordLength</td>
-                <td>@Part1PasswordString</td>
-                <td>@Part1Result</td>
-            </tr>
-            </tbody>
-        </table>
 
         <div class="d-flex flex-row gap-2">
             <div>
@@ -175,6 +114,7 @@
     private string ExpandSeed(string seed, long start, int length)
     {
         string result = seed;
+        Console.WriteLine($"Seed Length {seed.Length} | Total: {result.Length} | Added: 0");
 
         int i = 1;
         while (result.Length < start + length)
@@ -182,6 +122,8 @@
             var copyLetters = result.Skip(i - 1).Take(i);
             var reversed = copyLetters.Reverse();
             result +=  new string(reversed.ToArray());
+
+            Console.WriteLine($"Step {i.ToString().PadLeft(4, '0')} | Before: {(result.Length - reversed.Count()).ToString().PadLeft(4, '0')} | Total: {result.Length.ToString().PadLeft(4, '0')}");
             i++;
         }
 
@@ -192,29 +134,41 @@
 
     private string ReadPassword2(string seed, long start, int length)
     {
-        string result = seed;
+        var result = string.Empty;
 
-        var copyCount = 1;
-        var removed = 0L;
-
-        while (result.Length + removed < start + length)
+        for (var i = start; i < start + length; i++)
         {
-            var copyLetters = result.Take(copyCount);
-            var reversed = copyLetters.Reverse();
-            result += new string(reversed.ToArray());
-            result = result[1..];
-
-            removed += 1;
-            copyCount++;
-
-            if (copyCount % 100 == 0)
-            {
-                Console.WriteLine($"copyCount: {copyCount} | {result.Length + removed} / {start + length} ({((result.Length + removed) / (start + length)):F} %)");
-            }
+            result += GetOriginalChar(i, seed);
         }
 
-        return result.Substring((int)(start - removed - 1), length);
+        return result;
     }
+
+    private char GetOriginalChar(long index, string seed)
+    {
+        if (index < seed.Length)
+        {
+            return seed[(int)index];
+        }
+
+        var step = 0;
+        var endOfStep = (long)seed.Length;
+        while (endOfStep < index)
+        {
+            step++;
+            endOfStep = PasswordLengthAtStep(step, seed);
+        }
+
+        var lengthBeforeStep = endOfStep - step;
+        var indexInStep = index - lengthBeforeStep;
+        // Console.WriteLine($"Index {index} found in step {step} |  {lengthBeforeStep} + {indexInStep} = {index} ({index == lengthBeforeStep + indexInStep}) | End of step: {endOfStep}");
+        var currentIndex = lengthBeforeStep + 1  - indexInStep;
+
+        return GetOriginalChar(currentIndex, seed);
+    }
+
+    private long PasswordLengthAtStep(int step, string seed) => seed.Length + SumOfSequence(1, step);
+    private long SumOfSequence(long start, long end) => (end - start + 1) * (start + end) / 2;
 
     private long SolvePart2(List<string> inputLines)
     {
@@ -222,6 +176,7 @@
 
         (Seed, PasswordStart, PasswordLength) = ParseInput(inputLines);
 
+        // 100,000,000,000,000
         var start = PasswordStart + 100000000000000;
         Part2Result = ReadPassword2(Seed, start, PasswordLength);
 
