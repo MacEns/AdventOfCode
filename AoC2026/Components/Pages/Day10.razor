@@ -1,12 +1,438 @@
 @page "/day10"
 
 <DayTemplate Day="10" Part1Solver="SolvePart1" Part2Solver="SolvePart2">
-    <ChildContent Context="inputLines"></ChildContent>
+    <ChildContent Context="inputLines">
+
+        <button class="btn btn-primary btn-sm" @onclick="SolvePart1Tests">Run Part 1 Tests</button>
+        <button class="btn btn-primary btn-sm" @onclick="SolvePart2Tests">Run Part 2 Tests</button>
+
+        <br/>
+
+        @if (TestRegions.Count >= 3)
+        {
+            <h5 class="mt-2">TestResult: @TestResult | TestAnswer: @TestAnswer</h5>
+            foreach (var test in Tests)
+            {
+                @TestDisplay(test)
+            }
+        }
+
+        @if (Paths.Any())
+        {
+            foreach (var r in Part1)
+            {
+                @TestDisplay(r)
+            }
+        }
+
+    </ChildContent>
 </DayTemplate>
 
 @code {
-    private long SolvePart1(List<string> inputLines) => 0;
 
-    private long SolvePart2(List<string> inputLines) => 0;
+    private record DisplayItem(Region Region, long Result, List<List<char>> Instructions, List<List<(int X, int Y)>> Paths, long Answer);
 
+    private List<Region> Regions = new();
+
+    private List<DisplayItem> Part1 => Regions
+        .Select((x, i) => new DisplayItem(x, Results[i], Instructions[i], Paths[i], 0))
+        .ToList();
+
+    private List<List<List<char>>> Instructions { get; set; } = new();
+    private List<List<List<(int X, int Y)>>> Paths { get; set; } = new();
+    private List<long> Results { get; set; } = new();
+
+    private long SolvePart1(List<string> inputLines)
+    {
+        Regions = ParseInput(inputLines);
+
+        Instructions = new();
+        Paths = new();
+        Results = new();
+
+        foreach (var region in Regions)
+        {
+            var curInstructions = new List<List<char>>();
+            var curPaths = new List<List<(int X, int Y)>>();
+            foreach (var robot in region.Robots)
+            {
+                curPaths.Add(SolveRobot(region, robot.Value));
+                curInstructions.Add(GetPath(robot.Value, curPaths.LastOrDefault()));
+            }
+
+            Instructions.Add(curInstructions);
+            Paths.Add(curPaths);
+            Results.Add(curInstructions.Sum(x => x.Count));
+        }
+
+        var result = Results.First();
+        foreach (var r in Results.Skip(1))
+        {
+            result *= r;
+        }
+
+        return result;
+    }
+
+    private long SolvePart2(List<string> inputLines)
+    {
+        Regions = ParseInput(inputLines);
+
+        return 0;
+    }
+
+    private List<(int X, int Y)> SolveRobot(Region region, (int X, int Y) startPos)
+    {
+        var possibleShelters = region.Tiles.Where(x => x.Value == Tile.Shelter).ToList();
+        Console.WriteLine($"\n Solving for Robot ({startPos.X}, {startPos.Y}), " +
+                          $"possible shelters: {string.Join(", ", possibleShelters.Select(x => $"({x.Key.X}, {x.Key.Y})"))}");
+        var currentTile = region.Tiles[(startPos.X, startPos.Y)];
+
+        if (currentTile == Tile.Shelter)
+        {
+            return new();
+        }
+
+        List<List<(int X, int Y)>> completePaths = new();
+        List<List<(int X, int Y)>> possiblePaths = GetPossibleMoves(region, startPos)
+            .Select(x => new List<(int x, int y)> { x })
+            .ToList();
+
+        while (possiblePaths.Any())
+        {
+            var currentPath = possiblePaths.Last();
+            Console.WriteLine($"currentPath: {string.Join(", ", currentPath.Select(x => $"({x.X}, {x.Y})"))}");
+            var currentPos = currentPath.LastOrDefault();
+
+            if (region.Tiles[currentPos] == Tile.Shelter)
+            {
+                completePaths.Add(currentPath);
+                possiblePaths.Remove(currentPath);
+                Console.WriteLine($"Found Path: {string.Join(", ", currentPath.Select(x => $"({x.X}, {x.Y})"))}");
+                continue;
+            }
+
+            var nextMoves = GetPossibleMoves(region, currentPos)
+                .Where(x => !currentPath.Contains(x))
+                .ToList();
+
+            foreach (var move in nextMoves)
+            {
+                var newPath = new List<(int X, int Y)>(currentPath) { move };
+                possiblePaths.Add(newPath);
+            }
+
+            possiblePaths.Remove(currentPath);
+        }
+
+        return completePaths.Any()
+            ? completePaths.MinBy(x => x.Count)
+            : new();
+    }
+
+    private List<char> GetPath((int X, int Y) start, List<(int X, int Y)> path)
+    {
+        if (path == null)
+        {
+            Console.WriteLine("Path is null");
+            return new();
+        }
+
+        var currentTile = path.FirstOrDefault();
+        var tileIndex = 0;
+
+        try
+        {
+            List<char> instructions = new();
+            var pos = start;
+            foreach (var tile in path)
+            {
+                currentTile = tile;
+                tileIndex++;
+
+                if (tile.X == pos.X && tile.Y == pos.Y - 1)
+                {
+                    instructions.Add('U');
+                }
+                else if (tile.X == pos.X && tile.Y == pos.Y + 1)
+                {
+                    instructions.Add('D');
+                }
+                else if (tile.X == pos.X - 1 && tile.Y == pos.Y)
+                {
+                    instructions.Add('L');
+                }
+                else if (tile.X == pos.X + 1 && tile.Y == pos.Y)
+                {
+                    instructions.Add('R');
+                }
+
+                pos = tile;
+            }
+
+            return instructions;
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine($"currentTile: {currentTile}, tileIndex: {tileIndex} - {e.Message}");
+            throw;
+        }
+
+    }
+
+    private List<(int X, int Y)> GetPossibleMoves(Region region, (int X, int Y) pos)
+    {
+        var possibleMoves = new List<(int X, int Y)>();
+
+        if (CellUp(pos, region.Tiles) is Tile.Path or Tile.Shelter)
+        {
+            possibleMoves.Add((pos.X, pos.Y - 1));
+        }
+        if (CellDown(pos, region.Tiles) is Tile.Path or Tile.Shelter)
+        {
+            possibleMoves.Add((pos.X, pos.Y + 1));
+        }
+        if (CellLeft(pos, region.Tiles) is Tile.Path or Tile.Shelter)
+        {
+            possibleMoves.Add((pos.X - 1, pos.Y));
+        }
+        if (CellRight(pos, region.Tiles) is Tile.Path or Tile.Shelter)
+        {
+            possibleMoves.Add((pos.X + 1, pos.Y));
+        }
+
+        return possibleMoves;
+    }
+
+    private Tile CellUp((int X, int Y) pos, Dictionary<(int X, int Y), Tile> tiles) => tiles.ContainsKey((pos.X, pos.Y - 1)) ? tiles[(pos.X, pos.Y - 1)] : Tile.Error;
+    private Tile CellDown((int X, int Y) pos, Dictionary<(int X, int Y), Tile> tiles) => tiles.ContainsKey((pos.X, pos.Y + 1)) ? tiles[(pos.X, pos.Y + 1)] : Tile.Error;
+    private Tile CellLeft((int X, int Y) pos, Dictionary<(int X, int Y), Tile> tiles) => tiles.ContainsKey((pos.X - 1, pos.Y)) ? tiles[(pos.X - 1, pos.Y)] : Tile.Error;
+    private Tile CellRight((int X, int Y) pos, Dictionary<(int X, int Y), Tile> tiles) => tiles.ContainsKey((pos.X + 1, pos.Y)) ? tiles[(pos.X + 1, pos.Y)] : Tile.Error;
+
+    private List<Region> ParseInput(List<string> input)
+    {
+        List<List<string>> regionLines = new();
+        var currentRegionLines = new List<string>();
+        foreach (var line in input)
+        {
+            if (!string.IsNullOrWhiteSpace(line))
+            {
+                currentRegionLines.Add(line);
+            }
+            else
+            {
+                regionLines.Add(currentRegionLines);
+                currentRegionLines = new List<string>();
+            }
+        }
+
+        regionLines.Add(currentRegionLines);
+
+        return regionLines.Select(x => new Region(x)).ToList();
+    }
+
+    private class Region
+    {
+        public Dictionary<(int X, int Y), Tile> Tiles { get; set; } = new();
+        public Dictionary<int, (int X, int Y)> Robots { get; set; } = new();
+
+        public int Width => Tiles.Max(x => x.Key.X) + 1;
+        public int Height => Tiles.Max(x => x.Key.Y) + 1;
+
+        public Region(List<string> lines)
+        {
+            Tiles = new();
+            Robots = new();
+
+            for (var y = 0; y < lines.Count; y++)
+            {
+                var line = lines[y];
+                for (var x = 0; x < line.Length; x++)
+                {
+                    Tiles[(x, y)] = (Tile)line[x];
+                    if (Tiles[(x, y)] == Tile.Robot)
+                    {
+                        Robots[Robots.Count] = (x, y);
+                    }
+                }
+            }
+        }
+    }
+
+    public enum Tile
+    {
+        Path = '.',
+        Crystal = '#',
+        Robot = '@',
+        Shelter = 'S',
+        Error = 'X'
+    }
+
+    // Tests
+    private void SolvePart1Tests()
+    {
+        TestRegions = ParseInput(TestInput1);
+
+        TestInstructions1 = new();
+        TestPaths1 = new();
+        foreach (var robot in TestRegions[0].Robots)
+        {
+            var path = SolveRobot(TestRegions[0], robot.Value);
+            TestPaths1.Add(path);
+            var instructionSet = GetPath(robot.Value, path);
+            TestInstructions1.Add(instructionSet);
+        }
+        TestResult1 = TestInstructions1.Sum(x => x.Count);
+
+        TestInstructions2 = new();
+        TestPaths2 = new();
+        foreach (var robot in TestRegions[1].Robots)
+        {
+            var path = SolveRobot(TestRegions[1], robot.Value);
+            TestPaths2.Add(path);
+            var instructionSet = GetPath(robot.Value, path);
+            TestInstructions2.Add(instructionSet);
+        }
+        TestResult2 = TestInstructions2.Sum(x => x.Count);
+
+        TestInstructions3 = new();
+        TestPaths3 = new();
+        foreach (var robot in TestRegions[2].Robots)
+        {
+            var path = SolveRobot(TestRegions[2], robot.Value);
+            TestPaths3.Add(path);
+            var instructionSet = GetPath(robot.Value, path);
+            TestInstructions3.Add(instructionSet);
+        }
+        TestResult3 = TestInstructions3.Sum(x => x.Count);
+    }
+
+    private void SolvePart2Tests()
+    {
+        TestRegions = ParseInput(TestInput1);
+    }
+
+    private List<string> TestInput1 => new()
+    {
+        "###################",
+        "#@#...#@....#@....#",
+        "#.#.#.#.###.#.#####",
+        "#...#.#.#.#.#.#...#",
+        "#.#####.#.#.#.#.#.#",
+        "#....S#...#S#...#S#",
+        "###################",
+        "",
+        "#########################",
+        "#@..#.#@....#@..#.#@....#",
+        "#.###.#.#####.#.#.#####.#",
+        "#.....#.#...#.#.#.#.#...#",
+        "#####.#.#.###.###.#.#.###",
+        "#....S#....S#....S#....S#",
+        "#########################",
+        "",
+        "#########################",
+        "#@..#...#@....#.#@......#",
+        "#.#.#.#.#.#####.#.#.#####",
+        "#.#...#.#.#.....#.#.....#",
+        "#.#######.#.###.#.#####.#",
+        "#...#...#.#...#.#.#...#.#",
+        "#.#.#.###.###.#.#.###.#.#",
+        "#.#....S#.....#S#...#..S#",
+        "#########################",
+    };
+    private List<Region> TestRegions = new();
+
+    private List<DisplayItem> Tests => new()
+    {
+        new(TestRegions[0], TestResult1, TestInstructions1, TestPaths1, TestAnswer1),
+        new(TestRegions[1], TestResult2, TestInstructions2, TestPaths2, TestAnswer2),
+        new(TestRegions[2], TestResult3, TestInstructions3, TestPaths3, TestAnswer3),
+    };
+    private long TestResult1 { get; set; } = 0;
+    private List<List<char>> TestInstructions1 { get; set; } = new();
+    private List<List<(int X, int Y)>> TestPaths1 { get; set; } = new();
+    private long TestAnswer1 => 28;
+
+    private long TestResult2 { get; set; } = 0;
+    private List<List<char>> TestInstructions2 { get; set; } = new();
+    private List<List<(int X, int Y)>> TestPaths2 { get; set; } = new();
+    private long TestAnswer2 => 36;
+
+    private long TestResult3 { get; set; } = 0;
+    private List<List<char>> TestInstructions3 { get; set; } = new();
+    private List<List<(int X, int Y)>> TestPaths3 { get; set; } = new();
+    private long TestAnswer3 => 48;
+
+    private long TestResult => TestResult1 * TestResult2 * TestResult3;
+    private long TestAnswer => TestAnswer1 * TestAnswer2 * TestAnswer3;
+
+    private RenderFragment TestDisplay(DisplayItem i)
+    {
+        var fontSize = i.Region.Width <= 20 ? "16px" : "10px";
+        var cellSize = i.Region.Width <= 25 ? "25px" : "12px";
+
+        return @<text>
+                    <div class="d-flex flex-row font-monospace gap-3 mb-4" style="font-size: @fontSize;">
+                        @if (i.Region.Width <= 40)
+                        {
+                            <div class="d-flex flex-column">
+                                @foreach (var line in i.Region.Tiles.GroupBy(x => x.Key.Y).OrderBy(x => x.Key))
+                                {
+                                    <div class="d-flex flex-row">
+                                        @foreach (var c in line.OrderBy(x => x.Key.X))
+                                        {
+                                            var cellClass = c.Value switch
+                                            {
+                                                Tile.Path => "bg-light",
+                                                Tile.Crystal => "bg-dark text-white",
+                                                Tile.Robot => "bg-primary text-white",
+                                                Tile.Shelter => "bg-success text-white",
+                                                _ => ""
+                                            };
+
+                                            if (i.Paths.Any(p => p.Contains(c.Key)))
+                                            {
+                                                cellClass = "bg-danger text-white";
+                                            }
+
+                                            <div class="border text-center @cellClass" style="width: @cellSize; height: @cellSize;">@((char)c.Value)</div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+
+                        <div class="d-flex flex-column" style="font-size: @fontSize;">
+                            @if (i.Answer != 0)
+                            {
+                                <h5>Answer: @i.Answer</h5>
+                            }
+                            <h5>Result: @i.Result</h5>
+
+                            <h6>Instructions</h6>
+                            @foreach (var instructionSet in i.Instructions)
+                            {
+                                <div class="d-flex flex-row">
+                                    <span class="fw-bold me-2">
+                                        @instructionSet.Count
+                                    </span>
+
+                                    @foreach (var c in instructionSet)
+                                    {
+                                        <span>@c</span>
+                                    }
+                                </div>
+                            }
+                        </div>
+
+                        <div class="d-flex flex-column" style="font-size: @fontSize;">
+                            <h6>Paths</h6>
+                            @foreach (var path in i.Paths)
+                            {
+                                <p style="font-size: @fontSize;">@string.Join(",", path.Select(step => $"({step.X},{step.Y})"))</p>
+                            }
+                        </div>
+                    </div>
+         </text>;
+    }
 }

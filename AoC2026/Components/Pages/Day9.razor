@@ -4,18 +4,43 @@
     <ChildContent Context="inputLines">
 
         <button class="btn btn-primary btn-sm" @onclick="SolvePart1Tests">Run Part 1 Tests</button>
+        <button class="btn btn-primary btn-sm" @onclick="SolvePart2Tests">Run Part 2 Tests</button>
 
         <div class="d-flex flex-column mt-2">
             <div class="d-flex flex-row gap-5">
-                <div class="d-flex flex-column">
-                    <h4 class="mb-0">Test 1</h4>
-                    @TestDisplay(TestInput1, TestAnswer1, TestOutput1, TestGrid1, TestResult1)
-                </div>
+                @if (TestGrid1.Any())
+                {
+                    <div class="d-flex flex-column">
+                        <h4 class="mb-0">Test 1 Part 1</h4>
+                        @TestDisplay(TestInput1, TestAnswer1, TestOutput1, TestGrid1, TestResult1)
+                    </div>
+                }
 
-                <div class="d-flex flex-column">
-                    <h4 class="mb-0">Test 2</h4>
-                    @TestDisplay(TestInput2, TestAnswer2, TestOutput2, TestGrid2, TestResult2)
-                </div>
+                @if (TestGrid2.Any())
+                {
+                    <div class="d-flex flex-column">
+                        <h4 class="mb-0">Test 2 Part 1</h4>
+                        @TestDisplay(TestInput2, TestAnswer2, TestOutput2, TestGrid2, TestResult2)
+                    </div>
+                }
+            </div>
+
+            <div class="d-flex flex-row gap-5">
+                @if (TestGrid12.Any())
+                {
+                    <div class="d-flex flex-column">
+                        <h4 class="mb-0">Test 1 Part 2</h4>
+                        @TestDisplay(TestInput1, TestAnswer12, TestOutput12, TestGrid12, TestResult12)
+                    </div>
+                }
+
+                @if (TestGrid22.Any())
+                {
+                    <div class="d-flex flex-column">
+                        <h4 class="mb-0">Test 2 Part 2</h4>
+                        @TestDisplay(TestInput2, TestAnswer22, TestOutput22, TestGrid22, TestResult22)
+                    </div>
+                }
             </div>
 
             <hr/>
@@ -46,9 +71,21 @@
         "L-J#LJ",
     };
     private Dictionary<(int X, int Y), char> TestGrid1 { get; set; } = new();
-
     private long TestResult1 { get; set; } = 0;
     private long TestAnswer1 => 290521L;
+
+    private List<string> TestOutput12 => new()
+    {
+        "F-7#F7",
+        "L7|FJ|",
+        "FJLJFJ",
+        "L7F7L7",
+        "FJ|L7|",
+        "L-J#LJ",
+    };
+    private Dictionary<(int X, int Y), char> TestGrid12 { get; set; } = new();
+    private long TestResult12 { get; set; } = 0;
+    private long TestAnswer12 => 662985L;
 
     private List<string> TestInput2 => new()
     {
@@ -80,6 +117,23 @@
     private long TestResult2 { get; set; } = 0;
     private long TestAnswer2 => 1853455L;
 
+    private List<string> TestOutput22 => new()
+    {
+        "F7F-7F7F-7",
+        "|||FJ||L7|",
+        "||||FJL-J|",
+        "|LJLJF---J",
+        "L--7#L---7",
+        "F--JF-7F7|",
+        "|F7#L7||||",
+        "|||F7|LJLJ",
+        "|||||L---7",
+        "LJLJL----J",
+    };
+    private Dictionary<(int X, int Y), char> TestGrid22 { get; set; } = new();
+    private long TestResult22 { get; set; } = 0;
+    private long TestAnswer22 => 2663193L;
+
     private Dictionary<(int X, int Y), char> Grid { get; set; } = new();
     private long Part1Result { get; set; } = 0;
     private long Part2Result { get; set; } = 0;
@@ -87,7 +141,7 @@
     private long SolvePart1(List<string> inputLines)
     {
         Grid = new();
-        Grid = SolveGrid(ParseInput(inputLines));
+        Grid = SolveGridPart1(ParseInput(inputLines));
         Part1Result = TimeToPrint(Grid);
         return Part1Result;
     }
@@ -95,8 +149,9 @@
     private long SolvePart2(List<string> inputLines)
     {
         Grid = new();
-        Grid = ParseInput(inputLines);
+        Grid = SolveGridPart2(ParseInput(inputLines));
 
+        Part2Result = TimeToPrint(Grid);
         return Part2Result;
     }
 
@@ -104,16 +159,34 @@
     {
         TestGrid1 = new();
         TestResult1 = 0;
-        TestGrid1 = SolveGrid(ParseInput(TestInput1));
+        TestGrid1 = SolveGridPart1(ParseInput(TestInput1));
         TestResult1 = TimeToPrint(TestGrid1);
 
         TestGrid2 = new();
         TestResult2 = 0;
-        TestGrid2 = SolveGrid(ParseInput(TestInput2));
+        TestGrid2 = SolveGridPart1(ParseInput(TestInput2));
         TestResult2 = TimeToPrint(TestGrid2);
     }
 
-    private Dictionary<(int X, int Y), char> SolveGrid(Dictionary<(int X, int Y), char> grid)
+    private void SolvePart2Tests()
+    {
+        TestGrid12 = new();
+        TestResult12 = 0;
+        TestGrid12 = SolveGridPart2(ParseInput(TestInput1));
+        TestResult12 = TimeToPrint(TestGrid12);
+
+        TestGrid22 = new();
+        TestResult22 = 0;
+        TestGrid22 = SolveGridPart2(ParseInput(TestInput2));
+        TestResult22 = TimeToPrint(TestGrid22);
+
+        Console.WriteLine($"Test 1 IsLoop: {IsLoop(ParseInput(TestOutput1))}");
+        Console.WriteLine($"Test 12 IsLoop: {IsLoop(ParseInput(TestOutput12))}");
+        Console.WriteLine($"Test 2 IsLoop: {IsLoop(ParseInput(TestOutput2))}");
+        Console.WriteLine($"Test 22 IsLoop: {IsLoop(ParseInput(TestOutput22))}");
+    }
+
+    private Dictionary<(int X, int Y), char> SolveGridPart1(Dictionary<(int X, int Y), char> grid)
     {
         var result = grid.ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
 
@@ -226,6 +299,191 @@
         return result;
     }
 
+    private Dictionary<(int X, int Y), char> SolveGridPart2(Dictionary<(int X, int Y), char> grid)
+    {
+        var result = SolveGridPart1(grid);
+
+        var maxY = result.Keys.Max(k => k.Y);
+        var maxX = result.Keys.Max(k => k.X);
+
+        var stateChanged = true;
+        var loopCount = 0;
+        while (stateChanged)
+        {
+            stateChanged = false;
+            for (var y = 0; y <= maxY; y++)
+            {
+                for (var x = 0; x <= maxX; x++)
+                {
+                    var pos = (x, y);
+                    var cell = result.ContainsKey(pos) ? result[pos] : ' ';
+                    if (cell != '.' || cell == '#')
+                    {
+                        continue;
+                    }
+
+                    var newValue = GetValue(pos, result);
+                    if (newValue != cell)
+                    {
+                        stateChanged = true;
+                        result[pos] = newValue;
+                    }
+                } // End X
+            } // End Y
+
+            loopCount++;
+
+            if (loopCount > 1000)
+            {
+                Console.WriteLine($"Breaking after {loopCount} loops to prevent infinite loop.");
+                break;
+            }
+        } // while
+
+        if (IsLoop(result))
+        {
+            return result;
+        }
+
+        result = FillGrid(result);
+
+        return result;
+    }
+
+    private Dictionary<(int X, int Y), char> FillGrid(Dictionary<(int X, int Y), char> grid)
+    {
+        var unfilledCells = grid.Where(x => x.Value == '.').ToDictionary();
+
+        if (unfilledCells.Count == 0)
+        {
+            return grid;
+        }
+
+        var possibleValues = unfilledCells
+            .Select(x => (pos: x.Key, values: GetPossibleValues(x.Key, grid)))
+            .OrderBy(x => x.values.Count)
+            .ToList();
+
+
+        return grid;
+    }
+
+    private char GetValue((int x, int y) pos, Dictionary<(int X, int Y), char> grid)
+    {
+        if (grid.TryGetValue(pos, out var value) && value == '#')
+        {
+            return value;
+        }
+
+        var possibleValues = GetPossibleValues(pos, grid);
+
+        if (possibleValues.Count == 1)
+        {
+            return possibleValues[0];
+        }
+
+        foreach (var c in possibleValues)
+        {
+            var newGrid = grid.ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+            newGrid[pos] = c;
+            if (IsLoop(newGrid))
+            {
+                return c;
+            }
+        }
+
+        return '.';
+    }
+
+    private List<char> GetPossibleValues((int x, int y) pos, Dictionary<(int X, int Y), char> grid)
+    {
+        var possibleValues = new List<char>
+        {
+            '|',
+            '-',
+            'F',
+            '7',
+            'L',
+            'J',
+        };
+
+        if (!TopCellCompatible(pos, grid))
+        {
+            possibleValues.Remove('|');
+            possibleValues.Remove('J');
+            possibleValues.Remove('L');
+        }
+        if (!BottomCellCompatible(pos, grid))
+        {
+            possibleValues.Remove('|');
+            possibleValues.Remove('7');
+            possibleValues.Remove('F');
+        }
+        if (!LeftCellCompatible(pos, grid))
+        {
+            possibleValues.Remove('-');
+            possibleValues.Remove('J');
+            possibleValues.Remove('7');
+        }
+        if (!RightCellCompatible(pos, grid))
+        {
+            possibleValues.Remove('-');
+            possibleValues.Remove('F');
+            possibleValues.Remove('L');
+        }
+
+        return possibleValues;
+    }
+
+    private long PositionFactor(int x, int y) => 1L + y + x * 1000;
+
+    private bool IsLoop(Dictionary<(int X, int Y), char> grid)
+    {
+        var result = false;
+        var visitedCells = new HashSet<(int X, int Y)>();
+
+        var current = (X: 0, Y: 0);
+        var direction = (0, 1);
+        while (!visitedCells.Contains(current))
+        {
+            visitedCells.Add(current);
+            var cell = grid[current];
+            if (current.X > 0 && LeftEdgeOpen(cell) && direction != (1, 0))
+            {
+                direction = (-1, 0);
+                current.X -= 1 ;
+            }
+            else if (current.X < grid.Keys.Max(k => k.X) && RightEdgeOpen(cell) && direction != (-1, 0))
+            {
+                direction = (1, 0);
+                current.X += 1 ;
+            }
+            else if (current.Y > 0 && TopEdgeOpen(cell) && direction != (0, 1))
+            {
+                direction = (0, -1);
+                current.Y -= 1 ;
+            }
+            else if (current.Y < grid.Keys.Max(k => k.Y) && BottomEdgeOpen(cell) && direction != (0, -1))
+            {
+                direction = (0, 1);
+                current.Y += 1 ;
+            }
+            else
+            {
+                break;
+            }
+
+            if (grid.Where(x => x.Value != '#').Select(x => x.Key).All(x => visitedCells.Contains(x)))
+            {
+                result = true;
+                Console.WriteLine($"All cells traversed, loop detected. Visited {visitedCells.Count} cells.");
+                break;
+            }
+        }
+
+        return result;
+    }
+
     private Dictionary<(int X, int Y), char> ParseInput(List<string> inputLines)
     {
         var grid = new Dictionary<(int X, int Y), char>();
@@ -313,8 +571,6 @@
         '7' => true,
         _ => false,
     };
-
-    private long PositionFactor(int x, int y) => 1L + y + x * 1000;
 
     private RenderFragment TestDisplay(List<string> input, long answer, List<string> output, Dictionary<(int X, int Y), char> grid, long result)
     {
