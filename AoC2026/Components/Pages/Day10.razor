@@ -56,7 +56,7 @@
             var curPaths = new List<List<(int X, int Y)>>();
             foreach (var robot in region.Robots)
             {
-                curPaths.Add(SolveRobot(region, robot.Value));
+                curPaths.Add(SolveSingleRobot(region, robot.Value));
                 curInstructions.Add(GetPath(robot.Value, curPaths.LastOrDefault()));
             }
 
@@ -77,15 +77,59 @@
     private long SolvePart2(List<string> inputLines)
     {
         Regions = ParseInput(inputLines);
+        Instructions = new();
+        Paths = new();
+        Results = new();
 
         return 0;
     }
 
-    private List<(int X, int Y)> SolveRobot(Region region, (int X, int Y) startPos)
+    private List<char> SolveMultiRobot(Region region)
+    {
+        var result = new List<char>();
+
+        var robots = region.Robots;
+        var robotPaths = robots.ToDictionary(x => x.Key, x => SolveSingleRobot(region, x.Value));
+        var robotShelters = robots
+            .Select((x, i) => (Index: i, ShelterPosition: robotPaths[i].LastOrDefault()))
+            .ToDictionary(x => x.Index, x => x.ShelterPosition);
+
+        foreach (var robot in robots)
+        {
+            Console.WriteLine($"Robot {robot.Key} at ({robot.Value.X}, {robot.Value.Y}) has shelter at ({robotShelters[robot.Key].X}, {robotShelters[robot.Key].Y})");
+        }
+
+        return result;
+    }
+
+    private Dictionary<(int X, int Y), Tile> MoveRobots(Dictionary<(int X, int Y), Tile> tiles, char direction)
+    {
+        var robots = tiles
+            .Where(x => x.Value == Tile.Robot)
+            .Select(x => x.Key)
+            .Index()
+            .ToDictionary(x => x.Index, x => x.Item);
+
+        var dir = DirectionVector(direction);
+        foreach (var i in robots.Keys)
+        {
+            var robot = robots[i];
+            if (IsWalkable(GetTileForDirection(tiles, robot, direction)))
+            {
+                var newPosition = (robot.X + dir.X, robot.Y + dir.Y);
+                tiles[newPosition] = Tile.Robot;
+                tiles[robot] = Tile.Path;
+                robots[i] = newPosition;
+            }
+        }
+
+        return tiles;
+    }
+
+    private List<(int X, int Y)> SolveSingleRobot(Region region, (int X, int Y) startPos)
     {
         var possibleShelters = region.Tiles.Where(x => x.Value == Tile.Shelter).ToList();
-        Console.WriteLine($"\n Solving for Robot ({startPos.X}, {startPos.Y}), " +
-                          $"possible shelters: {string.Join(", ", possibleShelters.Select(x => $"({x.Key.X}, {x.Key.Y})"))}");
+        // Console.WriteLine($"\n Solving for Robot ({startPos.X}, {startPos.Y}), possible shelters: {string.Join(", ", possibleShelters.Select(x => $"({x.Key.X}, {x.Key.Y})"))}");
         var currentTile = region.Tiles[(startPos.X, startPos.Y)];
 
         if (currentTile == Tile.Shelter)
@@ -101,14 +145,14 @@
         while (possiblePaths.Any())
         {
             var currentPath = possiblePaths.Last();
-            Console.WriteLine($"currentPath: {string.Join(", ", currentPath.Select(x => $"({x.X}, {x.Y})"))}");
+            // Console.WriteLine($"currentPath: {string.Join(", ", currentPath.Select(x => $"({x.X}, {x.Y})"))}");
             var currentPos = currentPath.LastOrDefault();
 
             if (region.Tiles[currentPos] == Tile.Shelter)
             {
                 completePaths.Add(currentPath);
                 possiblePaths.Remove(currentPath);
-                Console.WriteLine($"Found Path: {string.Join(", ", currentPath.Select(x => $"({x.X}, {x.Y})"))}");
+                // Console.WriteLine($"Found Path: {string.Join(", ", currentPath.Select(x => $"({x.X}, {x.Y})"))}");
                 continue;
             }
 
@@ -184,19 +228,19 @@
     {
         var possibleMoves = new List<(int X, int Y)>();
 
-        if (CellUp(pos, region.Tiles) is Tile.Path or Tile.Shelter)
+        if (IsWalkable(CellUp(pos, region.Tiles)))
         {
             possibleMoves.Add((pos.X, pos.Y - 1));
         }
-        if (CellDown(pos, region.Tiles) is Tile.Path or Tile.Shelter)
+        if (IsWalkable(CellDown(pos, region.Tiles)))
         {
             possibleMoves.Add((pos.X, pos.Y + 1));
         }
-        if (CellLeft(pos, region.Tiles) is Tile.Path or Tile.Shelter)
+        if (IsWalkable(CellLeft(pos, region.Tiles)))
         {
             possibleMoves.Add((pos.X - 1, pos.Y));
         }
-        if (CellRight(pos, region.Tiles) is Tile.Path or Tile.Shelter)
+        if (IsWalkable(CellRight(pos, region.Tiles)))
         {
             possibleMoves.Add((pos.X + 1, pos.Y));
         }
@@ -204,69 +248,27 @@
         return possibleMoves;
     }
 
+    private bool IsWalkable(Tile tile) => tile is Tile.Path or Tile.Shelter;
+    private (int X, int Y) DirectionVector(char direction) => direction switch
+    {
+        'U' => (X: 0, Y: -1),
+        'D' => (X: 0, Y: 1),
+        'R' => (X: 1, Y: 0),
+        'L' => (X: -1,Y: 0),
+        _ => (X: 0, Y: 0),
+    };
+
+    private Tile GetTileForDirection(Dictionary<(int X, int Y), Tile> tiles, (int X, int Y) current, char direction)
+    {
+        var dir = DirectionVector(direction);
+        var newPos = (current.X + dir.X, current.Y + dir.Y);
+        return tiles[newPos];
+    }
+
     private Tile CellUp((int X, int Y) pos, Dictionary<(int X, int Y), Tile> tiles) => tiles.ContainsKey((pos.X, pos.Y - 1)) ? tiles[(pos.X, pos.Y - 1)] : Tile.Error;
     private Tile CellDown((int X, int Y) pos, Dictionary<(int X, int Y), Tile> tiles) => tiles.ContainsKey((pos.X, pos.Y + 1)) ? tiles[(pos.X, pos.Y + 1)] : Tile.Error;
     private Tile CellLeft((int X, int Y) pos, Dictionary<(int X, int Y), Tile> tiles) => tiles.ContainsKey((pos.X - 1, pos.Y)) ? tiles[(pos.X - 1, pos.Y)] : Tile.Error;
     private Tile CellRight((int X, int Y) pos, Dictionary<(int X, int Y), Tile> tiles) => tiles.ContainsKey((pos.X + 1, pos.Y)) ? tiles[(pos.X + 1, pos.Y)] : Tile.Error;
-
-    private List<Region> ParseInput(List<string> input)
-    {
-        List<List<string>> regionLines = new();
-        var currentRegionLines = new List<string>();
-        foreach (var line in input)
-        {
-            if (!string.IsNullOrWhiteSpace(line))
-            {
-                currentRegionLines.Add(line);
-            }
-            else
-            {
-                regionLines.Add(currentRegionLines);
-                currentRegionLines = new List<string>();
-            }
-        }
-
-        regionLines.Add(currentRegionLines);
-
-        return regionLines.Select(x => new Region(x)).ToList();
-    }
-
-    private class Region
-    {
-        public Dictionary<(int X, int Y), Tile> Tiles { get; set; } = new();
-        public Dictionary<int, (int X, int Y)> Robots { get; set; } = new();
-
-        public int Width => Tiles.Max(x => x.Key.X) + 1;
-        public int Height => Tiles.Max(x => x.Key.Y) + 1;
-
-        public Region(List<string> lines)
-        {
-            Tiles = new();
-            Robots = new();
-
-            for (var y = 0; y < lines.Count; y++)
-            {
-                var line = lines[y];
-                for (var x = 0; x < line.Length; x++)
-                {
-                    Tiles[(x, y)] = (Tile)line[x];
-                    if (Tiles[(x, y)] == Tile.Robot)
-                    {
-                        Robots[Robots.Count] = (x, y);
-                    }
-                }
-            }
-        }
-    }
-
-    public enum Tile
-    {
-        Path = '.',
-        Crystal = '#',
-        Robot = '@',
-        Shelter = 'S',
-        Error = 'X'
-    }
 
     // Tests
     private void SolvePart1Tests()
@@ -275,31 +277,35 @@
 
         TestInstructions1 = new();
         TestPaths1 = new();
+        TestInstructions2 = new();
+        TestPaths2 = new();
+        TestInstructions3 = new();
+        TestPaths3 = new();
+        TestAnswer1 = 28;
+        TestAnswer2 = 36;
+        TestAnswer3 = 48;
+
         foreach (var robot in TestRegions[0].Robots)
         {
-            var path = SolveRobot(TestRegions[0], robot.Value);
+            var path = SolveSingleRobot(TestRegions[0], robot.Value);
             TestPaths1.Add(path);
             var instructionSet = GetPath(robot.Value, path);
             TestInstructions1.Add(instructionSet);
         }
         TestResult1 = TestInstructions1.Sum(x => x.Count);
 
-        TestInstructions2 = new();
-        TestPaths2 = new();
         foreach (var robot in TestRegions[1].Robots)
         {
-            var path = SolveRobot(TestRegions[1], robot.Value);
+            var path = SolveSingleRobot(TestRegions[1], robot.Value);
             TestPaths2.Add(path);
             var instructionSet = GetPath(robot.Value, path);
             TestInstructions2.Add(instructionSet);
         }
         TestResult2 = TestInstructions2.Sum(x => x.Count);
 
-        TestInstructions3 = new();
-        TestPaths3 = new();
         foreach (var robot in TestRegions[2].Robots)
         {
-            var path = SolveRobot(TestRegions[2], robot.Value);
+            var path = SolveSingleRobot(TestRegions[2], robot.Value);
             TestPaths3.Add(path);
             var instructionSet = GetPath(robot.Value, path);
             TestInstructions3.Add(instructionSet);
@@ -310,6 +316,31 @@
     private void SolvePart2Tests()
     {
         TestRegions = ParseInput(TestInput1);
+        TestInstructions1 = new();
+        TestPaths1 = new();
+        TestInstructions2 = new();
+        TestPaths2 = new();
+        TestInstructions3 = new();
+        TestPaths3 = new();
+
+        TestAnswer1 = 21;
+        TestAnswer2 = 16;
+        TestAnswer3 = 34;
+
+        Console.WriteLine($"\nSolving Region 1 Test");
+        var r1 = SolveMultiRobot(TestRegions[0]);
+        Console.WriteLine($"\nSolving Region 2 Test");
+        var r2 = SolveMultiRobot(TestRegions[1]);
+        Console.WriteLine($"\nSolving Region 3 Test");
+        var r3 = SolveMultiRobot(TestRegions[2]);
+
+        TestInstructions1 = new() { r1 };
+        TestInstructions2 = new() { r2 };
+        TestInstructions3 = new() { r3 };
+
+        TestResult1 = r1.Count;
+        TestResult2 = r2.Count;
+        TestResult3 = r3.Count;
     }
 
     private List<string> TestInput1 => new()
@@ -351,17 +382,17 @@
     private long TestResult1 { get; set; } = 0;
     private List<List<char>> TestInstructions1 { get; set; } = new();
     private List<List<(int X, int Y)>> TestPaths1 { get; set; } = new();
-    private long TestAnswer1 => 28;
+    private long TestAnswer1 { get; set; } = 28;
 
     private long TestResult2 { get; set; } = 0;
     private List<List<char>> TestInstructions2 { get; set; } = new();
     private List<List<(int X, int Y)>> TestPaths2 { get; set; } = new();
-    private long TestAnswer2 => 36;
+    private long TestAnswer2 { get; set; } = 36;
 
     private long TestResult3 { get; set; } = 0;
     private List<List<char>> TestInstructions3 { get; set; } = new();
     private List<List<(int X, int Y)>> TestPaths3 { get; set; } = new();
-    private long TestAnswer3 => 48;
+    private long TestAnswer3 { get; set; } = 48;
 
     private long TestResult => TestResult1 * TestResult2 * TestResult3;
     private long TestAnswer => TestAnswer1 * TestAnswer2 * TestAnswer3;
@@ -434,5 +465,64 @@
                         </div>
                     </div>
          </text>;
+    }
+
+    private List<Region> ParseInput(List<string> input)
+    {
+        List<List<string>> regionLines = new();
+        var currentRegionLines = new List<string>();
+        foreach (var line in input)
+        {
+            if (!string.IsNullOrWhiteSpace(line))
+            {
+                currentRegionLines.Add(line);
+            }
+            else
+            {
+                regionLines.Add(currentRegionLines);
+                currentRegionLines = new List<string>();
+            }
+        }
+
+        regionLines.Add(currentRegionLines);
+
+        return regionLines.Select(x => new Region(x)).ToList();
+    }
+
+    private class Region
+    {
+        public Dictionary<(int X, int Y), Tile> Tiles { get; set; } = new();
+        public Dictionary<int, (int X, int Y)> Robots { get; set; } = new();
+
+        public int Width => Tiles.Max(x => x.Key.X) + 1;
+        public int Height => Tiles.Max(x => x.Key.Y) + 1;
+
+        public Region(List<string> lines)
+        {
+            Tiles = new();
+            Robots = new();
+
+            for (var y = 0; y < lines.Count; y++)
+            {
+                var line = lines[y];
+                for (var x = 0; x < line.Length; x++)
+                {
+                    Tiles[(x, y)] = (Tile)line[x];
+                    if (Tiles[(x, y)] == Tile.Robot)
+                    {
+                        Robots[Robots.Count] = (x, y);
+                    }
+                }
+            }
+        }
+    }
+
+    public enum Tile
+    {
+        Path = '.',
+        Crystal = '#',
+        Robot = '@',
+        Shelter = 'S',
+        Error = 'X'
     }
 }

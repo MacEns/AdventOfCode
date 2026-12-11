@@ -1,12 +1,115 @@
 @page "/day11"
 
 <DayTemplate Day="11" Part1Solver="SolvePart1" Part2Solver="SolvePart2">
-    <ChildContent Context="inputLines"></ChildContent>
+    <ChildContent Context="inputLines">
+
+        <button class="btn btn-primary btn-sm" @onclick="SolvePart1Test">Run Part 1 Tests</button>
+        <button class="btn btn-primary btn-sm" @onclick="SolvePart2Test">Run Part 2 Tests</button>
+        <p>TestResult1: @TestResult1 | Expected: (3545)</p>
+        <p>TestResult2: @TestResult2</p>
+
+        <br/>
+
+    </ChildContent>
 </DayTemplate>
 
 @code {
-    private long SolvePart1(List<string> inputLines) => 0;
+    private const long StartValue = 2026;
 
-    private long SolvePart2(List<string> inputLines) => 0;
+    private long SolvePart1(List<string> inputLines)
+    {
+        var acc = StartValue;
+        foreach (var line in inputLines)
+        {
+            acc = EvaluateLine(line, acc);
+        }
+
+        return acc;
+    }
+
+    private long SolvePart2(List<string> inputLines)
+    {
+        return 0;
+    }
+
+    private long EvaluateLine(string line, long acc)
+    {
+        // Console.WriteLine(line);
+        var chunks = line.Split(' ').Skip(2).ToList();
+
+        var processInstruction = true;
+
+        if (chunks.Count > 3)
+        {
+            var direction = 1;
+            if (chunks[5] == "<")
+            {
+                direction = -1;
+            }
+
+            var value = long.Parse(chunks[6]);
+
+            processInstruction = direction == 1
+                ? acc > value
+                : acc < value;
+
+            // Console.WriteLine($"  if {acc} {(direction == 1 ? ">" : "<")} {value} == {processInstruction}");
+        }
+
+        if (processInstruction)
+        {
+            var op = chunks[1];
+            Func<long, long, long> operation = op == "+"
+                ? (x, y) => x + y
+                : (x, y) => x - y;
+
+            var valueString = chunks[0] == "acc" ? chunks[2] : chunks[0];
+            var value = long.Parse(valueString);
+
+            var value1 = chunks[0] == "acc" ? acc : value;
+            var value2 = chunks[0] == "acc" ? value : acc;
+
+            // Console.WriteLine($"  acc = {value1} {op} {value2} => {operation(acc, value)}");
+            acc = operation(value1, value2);
+            // Console.WriteLine($"  acc = {acc}");
+        }
+
+        return acc;
+    }
+
+    // Tests
+    private void SolvePart1Test()
+    {
+        var acc = StartValue;
+        foreach (var line in TestInput)
+        {
+            acc = EvaluateLine(line, acc);
+        }
+
+        TestResult1 = acc;
+    }
+
+    private void SolvePart2Test()
+    {
+    }
+
+    private long TestResult1 { get; set; } = 0;
+    private long TestResult2 { get; set; } = 0;
+
+    private List<string> TestInput => new()
+    {
+        "acc = acc + 48 if acc < 460",
+        "acc = 1538 - acc",
+        "acc = 2109 - acc if acc > 1055",
+        "acc = acc + 513",
+        "acc = acc + -8 if acc > 1554",
+        "acc = 3937 - acc",
+        "acc = 4773 - acc if acc > 2385",
+        "acc = acc + 1 if acc > 2380",
+        "acc = 4765 - acc if acc < 2382",
+        "acc = acc + -1 if acc < 2384",
+        "acc = 4769 - acc if acc < 2385",
+        "acc = acc + -359",
+    };
 
 }
