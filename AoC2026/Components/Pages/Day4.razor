@@ -4,6 +4,17 @@
     <ChildContent Context="inputLines">
 
         <button class="btn btn-primary mb-2" @onclick="SolveTests">Run Tests</button>
+        <button class="btn btn-primary mb-2" @onclick="TestPart2">Part 2 Test</button>
+
+        <p class="font-monospace">Part2Test: @string.Join(string.Empty, Part2TestInput)</p>
+        <p>Part2TestResult: <span class="@(Part2TestResult == Part2TestAnswer ? "text-success" : "text-danger")">@Part2TestResult</span></p>
+        <p>
+            Part2TestInstructions:
+            @foreach (var (i, c) in Part2TestInstructions.Index())
+            {
+                <span class="@(i < Part2TestCode.Length && c == Part2TestCode[i] ? "text-success" : "text-danger")">@c</span>
+            }
+        </p>
 
         <table class="table table-bordered table-sm">
             <thead>
@@ -15,28 +26,37 @@
             </tr>
             </thead>
             <tbody>
-            @foreach (var (i, test) in TestCases.Index())
+            @foreach (var (i, test) in Part1Results.Index())
             {
-                var resultClass = TestResults.Count > i && TestResults[i].Count == test.Value.Count ? "table-success" : "table-danger";
                 <tr>
-                    <td>@test.Key</td>
-                    <td>@test.Value.Count @test.Value.Code</td>
-                    <td>
-                        @if (TestResults.Count > i)
-                        {
-                            <span>@TestResults[i].Instructions</span>
-                        }
-                    </td>
-                    <td class="@resultClass">@(TestResults.Count > i ? TestResults[i].Count : string.Empty)</td>
+                    <td>@test.Input</td>
+                    <td></td>
+                    <td>@test.Instructions</td>
+                    <td>@test.Count</td>
                 </tr>
             }
+            @* @foreach (var (i, test) in TestCases.Index()) *@
+            @* { *@
+            @*     var resultClass = TestResults.Count > i && TestResults[i].Count == test.Value.Count ? "table-success" : "table-danger"; *@
+            @*     <tr> *@
+            @*         <td>@test.Key</td> *@
+            @*         <td>@test.Value.Count @test.Value.Code</td> *@
+            @*         <td> *@
+            @*             @if (TestResults.Count > i) *@
+            @*             { *@
+            @*                 <span>@TestResults[i].Instructions</span> *@
+            @*             } *@
+            @*         </td> *@
+            @*         <td class="@resultClass">@(TestResults.Count > i ? TestResults[i].Count : string.Empty)</td> *@
+            @*     </tr> *@
+            @* } *@
             </tbody>
             <tfoot>
-            <tr>
-                <th>Total</th>
-                <th>@TestCases.Values.Select(x => x.Count).Sum()</th>
-                <th colspan="2" class="@(TestCases.Values.Select(x => x.Count).Sum() == TestResults.Sum(x => x.Count) ? "table-success" : "table-danger")">@TestResults.Sum(x => x.Count)</th>
-            </tr>
+            @* <tr> *@
+            @*     <th>Total</th> *@
+            @*     <th>@TestCases.Values.Select(x => x.Count).Sum()</th> *@
+            @*     <th colspan="2" class="@(TestCases.Values.Select(x => x.Count).Sum() == TestResults.Sum(x => x.Count) ? "table-success" : "table-danger")">@TestResults.Sum(x => x.Count)</th> *@
+            @* </tr> *@
             </tfoot>
         </table>
     </ChildContent>
@@ -57,13 +77,20 @@
 
     private List<(string Instructions, int Count)> TestResults { get; set; } = new();
 
+    private List<(string Input, string Instructions, int Count)> Part1Results { get; set; } = new();
+
     private List<Barcode> Barcodes { get; set; } = new();
 
     private long SolvePart1(List<string> inputLines)
     {
         Barcodes = inputLines.Select(x => new Barcode(x)).ToList();
 
-        return Barcodes.Select(x => x.Solve().InstructionCount).Sum();
+        Part1Results = Barcodes
+            .Select(x => x.Solve())
+            .Select((x, i) => (Input: Barcodes[i].Input, Instructions: x.Instructions, Count: x.InstructionCount))
+            .ToList();
+
+        return Part1Results.Sum(x => x.Count);
     }
 
     private long SolvePart2(List<string> inputLines)
@@ -85,6 +112,87 @@
         }
     }
 
+    private string PrintSequence(string sequence, int length)
+    {
+        if (string.IsNullOrEmpty(sequence))
+        {
+            return string.Empty;
+        }
+
+        var result = string.Empty;
+        for (var i = 0; i < length; i++)
+        {
+            result += sequence[i % sequence.Length];
+        }
+
+        return result;
+    }
+
+    private bool IsMatch(string chunk, string input)
+    {
+        var sequence = PrintSequence(chunk, input.Length);
+        var result = true;
+        foreach (var (i, c) in sequence.Index())
+        {
+            if (input[i] != '?' && input[i] != c)
+            {
+                return false;
+            }
+        }
+
+        return result;
+    }
+
+    private string Solve(string input)
+    {
+        var length = input.Length;
+        var distinctChars = input.Where(x => x != '?').Distinct().ToList();
+        var min = distinctChars.Count;
+        var max = length;
+        Console.WriteLine($"Input: {input}, Min: {min}, Max: {max}");
+
+        if (min == 0)
+        {
+            return "r";
+        }
+
+
+
+        return new string(distinctChars.ToArray());
+    }
+
+    private string Part2TestInstructions { get; set; } = string.Empty;
+    private string Part2TestCode => "rrovbrgogryybvro";
+    private long Part2TestResult { get; set; } = 0;
+    private long Part2TestAnswer => 16;
+
+    private List<string> Part2TestInput => new()
+    {
+        "rro??",
+        "?g",
+        "?g???",
+        "??r?????",
+        "??g?",
+        "??",
+        "yy?v?o",
+        "???v",
+        "b?g??",
+        "?y??v?or",
+        "????r?o",
+        "??",
+        "?????",
+        "?r??v?r",
+    };
+
+    private void TestPart2()
+    {
+        var inputString = string.Join(string.Empty, Part2TestInput);
+
+        Part2TestInstructions = Solve(inputString);
+        Part2TestResult = Part2TestInstructions.Length;
+    }
+
+
     // Barcodes consist of an ordered list of any of six colors: red (r), orange (o), yellow (y), green (g), blue (b), and violet (v).
     private class Barcode
     {
@@ -103,51 +211,32 @@
             var max = Length;
             Console.WriteLine($"Input: {Input}, Min: {min}, Max: {max}");
 
+            if (min == 0)
+            {
+                return ("r", 1);
+            }
+
             var instructions = new List<char>();
 
-            var permutations = Permutations(DistinctChars.Count, DistinctChars);
-            foreach (var chunk in permutations)
+            var possibleChars = new List<List<char>> { DistinctChars };
+
+            for (var i = min; i <= max; i++)
             {
-                if (IsMatch(chunk))
+                foreach (var posibility in possibleChars)
                 {
-                    Console.WriteLine($" - {chunk} | Returning {chunk} ({chunk.Length})");
-                    return (chunk, chunk.Length);
-                }
-            }
+                    var newPerms = Permutations(posibility.Count, posibility);
 
-            var possibleChars = DistinctChars;
-            while (possibleChars.Count < Length)
-            {
-                possibleChars.AddRange(DistinctChars);
-            }
-
-            for (var i = min; i < max; i++)
-            {
-                // var newPermutations = Permutations(i, possibleChars);
-                // foreach (var chunk in newPermutations)
-                // {
-                //     if (IsMatch(chunk))
-                //     {
-                //         Console.WriteLine($" - {chunk} | Returning {chunk} ({chunk.Length})");
-                //         return (chunk, chunk.Length);
-                //     }
-                // }
-
-                var charList = DistinctChars.ToList();
-                while (charList.Count < i)
-                {
-                    charList.AddRange(DistinctChars);
-                }
-
-                var newPermutations = Permutations(i, charList.ToList());
-                foreach (var chunk in newPermutations)
-                {
-                    if (IsMatch(chunk))
+                    var match = newPerms.FirstOrDefault(IsMatch);
+                    if (match != null)
                     {
-                        Console.WriteLine($" - {chunk} | Returning {chunk} ({chunk.Length})");
-                        return (chunk, chunk.Length);
+                        Console.WriteLine($" - {match} | Returning {match} ({match.Length})");
+                        return (match, match.Length);
                     }
                 }
+
+                possibleChars = possibleChars
+                    .SelectMany(x => DistinctChars.Select(y => x.Append(y).ToList()).ToList())
+                    .ToList();
             }
 
             return (string.Join(string.Empty, instructions), instructions.Count);
@@ -160,7 +249,7 @@
             // c[k] encodes the for-loop counter for when permutations(k + 1, a) is called
             var c = new int[n];
             int i = 0;
-            for (i = 0; i < n; i ++)
+            for (i = 0; i < n; i++)
             {
                 c[i] = 0;
             }
@@ -190,13 +279,13 @@
 
                     result.Add(string.Join(string.Empty, a));
                     // Swap has occurred ending the while-loop. Simulate the increment of the while-loop counter
-                    c[i] ++;
+                    c[i]++;
                     // Simulate recursive call reaching the base case by bringing the pointer to the base case analog in the array
                     i = 1;
 
                 }
                 else
-                // Calling permutations(i+1, A) has ended as the while-loop terminated. Reset the state and simulate popping the stack by incrementing the pointer.
+                    // Calling permutations(i+1, A) has ended as the while-loop terminated. Reset the state and simulate popping the stack by incrementing the pointer.
                 {
                     c[i] = 0;
                     i++;
@@ -208,6 +297,11 @@
 
         private string PrintSequence(string sequence, int length)
         {
+            if (string.IsNullOrEmpty(sequence))
+            {
+                return string.Empty;
+            }
+
             var result = string.Empty;
             for (var i = 0; i < length; i++)
             {
