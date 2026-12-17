@@ -1,4 +1,5 @@
 @page "/day12"
+@using System.Diagnostics
 
 <DayTemplate Day="12" Part1Solver="SolvePart1" Part2Solver="SolvePart2">
     <ChildContent Context="inputLines">
@@ -7,111 +8,98 @@
             <button class="btn btn-primary btn-sm" @onclick="SolveTest2">Run Test 2</button>
         </div>
 
-        @if (TestRooms.Any())
-        {
-            <ul class="nav nav-tabs" role="tablist">
+        <ul class="nav nav-tabs" role="tablist">
+            <li class="nav-item">
+                <button class="nav-link active" id="mundane-tab" data-bs-toggle="tab" data-bs-target="#input" type="button">Input</button>
+            </li>
+            @if (TestRooms.Any())
+            {
                 <li class="nav-item">
-                    <button class="nav-link active" id="mundane-tab" data-bs-toggle="tab" data-bs-target="#input" type="button">Input</button>
+                    <button class="nav-link" id="test-mundane-tab" data-bs-toggle="tab" data-bs-target="#test-input" type="button">Test Input</button>
                 </li>
                 <li class="nav-item">
-                    <button class="nav-link" id="t-recursive-tab" data-bs-toggle="tab" data-bs-target="#recursive" type="button">Recursive</button>
+                    <button class="nav-link" id="test-full-map-tab" data-bs-toggle="tab" data-bs-target="#test-full-map" type="button">Full Map</button>
                 </li>
-                <li class="nav-item">
-                    <button class="nav-link" id="full-map-tab" data-bs-toggle="tab" data-bs-target="#full-map" type="button">Full Map</button>
-                </li>
-            </ul>
+            }
+        </ul>
 
+        <div class="tab-content">
             <div class="tab-content">
                 <div class="tab-pane fade show active" id="input">
-                    <div class="d-flex flex-row gap-4">
-                        <div class="d-flex flex-column gap-4">
-                            @foreach (var room in TestRooms.Values)
+                    @if (Rooms.Any())
+                    {
+                        <div class="my-4">
+                            @foreach (var room in Rooms.Values.OrderByDescending(x => x.Name == StartRoom).ThenByDescending(x => x.Name == 'g'))
                             {
-                                <h5 class="mb-0">Room @room.Name</h5>
-                                @DrawRoom(room.Mundane)
+                                @DrawRoom(room, Rooms)
                             }
                         </div>
-
-                        <div class="d-flex flex-column gap-4">
-                            @foreach (var room in TestRooms.Values)
-                            {
-                                <h5 class="mb-0">Room @room.Name</h5>
-                                @DrawRoom(room.Recursive)
-                            }
-                        </div>
-                    </div>
-                </div>
-
-                <div class="tab-pane fade" id="recursive">
-                    <div class="d-flex flex-row gap-1">
-                        @for (var col = 0; col <= TestRooms[StartRoom].Recursive.Keys.Max(x => x.X); col++)
-                        {
-                            <div class="d-flex flex-column gap-1">
-                                @for (var row = 0; row <= TestRooms[StartRoom].Recursive.Keys.Max(x => x.Y); row++)
-                                {
-                                    var roomName = TestRooms[StartRoom].Recursive.GetValueOrDefault((col, row), ' ');
-                                    var room = TestRooms.GetValueOrDefault(roomName);
-
-                                    if (room != null)
-                                    {
-                                        @DrawRoom(room.Recursive)
-                                    }
-                                }
-                            </div>
-                        }
-                    </div>
-                </div>
-
-                <div class="tab-pane fade" id="full-map">
-                    <p class="mb-0">TestRecursionCount: @TestRecursionCount</p>
-                    <p class="mb-0">Width: @(TestCurrentLayout.Keys.Max(x => x.X) + 1)</p>
-                    <p class="mb-0">Height: @(TestCurrentLayout.Keys.Max(x => x.Y) + 1)</p>
-
-                    <br/>
-
-                    @DrawRoom(TestCurrentLayout)
+                    }
                 </div>
             </div>
-        }
+
+            @if (TestRooms.Any())
+            {
+                var depth1 = Recurse(TestRooms[StartRoom], TestRooms);
+                var depth2 = Recurse(depth1, TestRooms);
+
+                <div class="tab-pane fade" id="test-input">
+                    <div class="d-flex flex-row gap-1">
+                        <div class="d-flex flex-column gap-1">
+                            <div class="my-4">
+                                @foreach (var room in TestRooms.Values)
+                                {
+                                    @DrawRoom(room, TestRooms)
+                                }
+                            </div>
+                        </div>
+
+                        <div class="d-flex flex-column gap-1">
+                            <div class="my-4">
+                                @DrawLayout(depth1.Mundane)
+                            </div>
+
+                            <div class="my-4">
+                                @DrawLayout(depth2.Mundane)
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade" id="test-full-map">
+                    <p class="mb-0">TestRecursionCount: @TestRecursionCount</p>
+                    @if (TestCurrentLayout.Any())
+                    {
+                        <p class="mb-0">Width: @(TestCurrentLayout.Max(x => x.Count))</p>
+                        <p class="mb-0">Height: @(TestCurrentLayout.Count)</p>
+
+                        <br/>
+
+                        @DrawLayout(TestCurrentLayout)
+                    }
+                </div>
+            }
+        </div>
     </ChildContent>
 </DayTemplate>
 
 @code {
     private const char Wall = '#';
     private const char Open = '.';
-
     private const char StartRoom = 'T';
-    private int Recursions { get; set; } = 8;
+    private int MaxRecursions { get; set; } = 8;
 
     private Dictionary<char, Room> Rooms { get; set; } = new();
 
     private long SolvePart1(List<string> inputLines)
     {
-        TestRooms = ParseInput(inputLines);
-        var startRoom = TestRooms.GetValueOrDefault(StartRoom);
+        Rooms = ParseInput(inputLines);
+        var startRoom = Rooms.GetValueOrDefault(StartRoom);
         if (startRoom == null)
         {
             Console.WriteLine($"Start room {StartRoom} not found.");
             return 0;
         }
-
-        List<int> openStartPositions = new();
-        List<int> openEndPositions = new();
-        foreach (var room in TestRooms.Values)
-        {
-            var start = room.Mundane.FirstOrDefault(x => x.Key.X == 0 && x.Value == Open).Key.Y;
-            openStartPositions.Add(start);
-
-            var maxX = room.Mundane.Max(x => x.Key.X);
-            var end = room.Mundane.FirstOrDefault(x => x.Key.X == maxX && x.Value == Open).Key.Y;
-            openEndPositions.Add(end);
-        }
-
-        Console.WriteLine($"Start Positions: {string.Join(", ", openStartPositions.Distinct())}");
-        Console.WriteLine($"End Positions: {string.Join(", ", openEndPositions.Distinct())}");
-
-        TestRecursionCount = 0;
-        TestCurrentLayout = startRoom.Recursive;
 
         return 0;
     }
@@ -123,139 +111,121 @@
         return 0;
     }
 
-    private Dictionary<(int X, int Y), char> RecurseRoom(Dictionary<(int X, int Y), char> recursiveRoom, Dictionary<char, Room> rooms)
+    private Room Recurse(Room startRoom, Dictionary<char, Room> rooms)
     {
-        Dictionary<(int X, int Y), char> result = new();
+        var startLayout = startRoom.Recursive;
+        var newRooms = startLayout
+            .Select(x => x.Select(y => rooms[y]).ToList())
+            .ToList();
 
-        var rows = recursiveRoom.Max(x => x.Key.Y);
-        var cols = recursiveRoom.Max(x => x.Key.X);
+        var gridRecursives = newRooms
+            .Select(x => x.Select(y => y.Recursive).ToList())
+            .ToList();
+        var gridMundanes = newRooms
+            .Select(x => x.Select(y => y.Mundane).ToList())
+            .ToList();
 
-        List<List<char>> newLayout = new();
+        var newRecursive = GetGrid(gridRecursives);
+        var newMundane = GetGrid(gridMundanes);
 
-        for (var y = 0; y <= rows; y++)
+        return new Room(startRoom.Name, newRecursive, newMundane);
+    }
+
+    private List<List<char>> GetGrid(List<List<List<List<char>>>> maps)
+    {
+        var result = new List<List<char>>();
+        if (!maps.Any() || !maps[0].Any() || !maps[0][0].Any())
         {
-            List<List<char>> newRows = Enumerable
-                .Range(0, rows + 1)
-                .Select(x => new List<char>())
-                .ToList();
+            return result;
+        }
 
-            for (var x = 0; x <= cols; x++)
+        var baseHeight = maps[0][0].Count;
+
+        foreach (var mapRow in maps)
+        {
+            var newRows = Enumerable.Range(0, baseHeight).Select(x => new List<char>()).ToList();
+            foreach (var mapCol in mapRow)
             {
-                var newRoomName = recursiveRoom.GetValueOrDefault((x, y), ' ');
-                var layout = GetRecursive(newRoomName, rooms);
-                // Console.WriteLine($"    Layout for room {newRoomName} at ({x}, {y}) has {layout.Count} rows and {layout.FirstOrDefault()?.Count ?? 0} columns.");
-
-                foreach (var (r, row) in layout.Index())
+                foreach (var (gridIndex, gridRow) in mapCol.Index())
                 {
-                    newRows[r].AddRange(row);
-                    // Console.WriteLine($"    Adding {row.Count} columns to new row {r} for room {newRoomName} at ({x}, {y}). New row {r} now has {newRows[r].Count} columns.");
+                    newRows[gridIndex].AddRange(gridRow);
                 }
             }
 
-            newLayout.AddRange(newRows);
-            // Console.WriteLine($"    -- Adding {newRows.Count} rows to new layout for row {y}.");
-
-            // Console.WriteLine($"After processing row {y}, new layout has {newLayout.Count} rows and {newLayout.FirstOrDefault()?.Count ?? 0} columns.");
+            result.AddRange(newRows);
         }
-
-        result = newLayout
-            .SelectMany((row, y) => row.Select((c, x) => (c, x, y)))
-            .ToDictionary(x => (x.x, x.y), x => x.c);
 
         return result;
     }
 
-    private List<List<char>> GetRecursive(char c, Dictionary<char, Room> rooms)
+    private long GetRecursiveDistance(Room startRoom, Dictionary<char, Room> rooms)
     {
-        var roomLayout = rooms.GetValueOrDefault(c).Recursive;
-        return Expand(roomLayout);
-    }
+        var startLayout = startRoom.Recursive;
 
-    private List<List<char>> GetMundane(char c, Dictionary<char, Room> rooms)
-    {
-        var roomLayout = rooms.GetValueOrDefault(c).Mundane;
-        return Expand(roomLayout);
-    }
+        (int X, int Y) startPos = (0, startLayout[0].Count / 2);
 
-    private List<List<char>> Expand(Dictionary<(int X, int Y), char> roomLayout)
-    {
-        var rows = roomLayout.Max(x => x.Key.Y);
-        var cols = roomLayout.Max(x => x.Key.X);
+        var possibleMoves = new List<List<(int X, int Y)>>();
 
-        var result = new List<List<char>>();
-
-        for (var y = 0; y <= rows; y++)
+        if (rooms[startLayout[startPos.X][startPos.Y]].GoesUp && rooms[Room.CellUp(startPos, startLayout)].GoesDown)
         {
-            var row = new List<char>();
-            for (var x = 0; x <= cols; x++)
-            {
-                row.Add(roomLayout.GetValueOrDefault((x, y), 'X'));
-            }
 
-            result.Add(row);
         }
 
-        return result;
-    }
-
-    private long RecursiveDistance(Room room, Dictionary<char, Room> rooms)
-    {
         return 0;
     }
 
-    private long MundaneDistance(Room room)
+    private static List<(int X, int Y)> GetPath(List<List<char>> map, (int X, int Y) start, (int X, int Y) end, Dictionary<char, Distances> distanceMap)
     {
-        var currentTile = room.Mundane.FirstOrDefault(x => x.Key.X == 0 && x.Value == Open).Key;
-        var tileIndex = 0;
+        List<List<(int X, int Y)>> completePaths = new();
 
-        try
+        List<List<(int X, int Y)>> possiblePaths = Room.GetPossibleMoves(map, start)
+            .Select(x => new List<(int x, int y)> { start, x })
+            .ToList();
+
+        while (possiblePaths.Any())
         {
-            List<char> instructions = new();
-            var pos = currentTile;
-            foreach (var tile in room.Mundane.Where(x => x.Value == Open).Select(x => x.Key).OrderBy(x => x.Y).ThenBy(x => x.X))
+            var currentPath = possiblePaths.Last();
+            var cur = currentPath.LastOrDefault();
+
+            if (cur.X == end.X && cur.Y == end.Y)
             {
-                currentTile = tile;
-                tileIndex++;
-
-                if (tile.X == pos.X && tile.Y == pos.Y - 1)
-                {
-                    instructions.Add('U');
-                }
-                else if (tile.X == pos.X && tile.Y == pos.Y + 1)
-                {
-                    instructions.Add('D');
-                }
-                else if (tile.X == pos.X - 1 && tile.Y == pos.Y)
-                {
-                    instructions.Add('L');
-                }
-                else if (tile.X == pos.X + 1 && tile.Y == pos.Y)
-                {
-                    instructions.Add('R');
-                }
-
-                pos = tile;
+                completePaths.Add(currentPath);
+                possiblePaths.Remove(currentPath);
+                continue;
             }
 
-            return instructions.Count;
+            var nextMoves = Room.GetPossibleMoves(map, cur)
+                .Where(x => !currentPath.Contains(x))
+                .ToList();
+
+            foreach (var move in nextMoves)
+            {
+                var newPath = new List<(int X, int Y)>(currentPath) { move };
+                possiblePaths.Add(newPath);
+            }
+
+            possiblePaths.Remove(currentPath);
         }
-        catch (Exception e)
-        {
-            Console.WriteLine($"currentTile: {currentTile}, tileIndex: {tileIndex} - {e.Message}");
-            throw;
-        }
+
+        return completePaths.Any()
+            ? completePaths.MinBy(x => x.Count)
+            : new();
     }
 
-    private class Room
-    {
-        public char Name { get; set; }
-        public Dictionary<(int X, int Y), char> Recursive { get; set; } = new();
-        public Dictionary<(int X, int Y), char> Mundane { get; set; } = new();
-    }
+    private Dictionary<char, Room> TestRooms { get; set; } = new();
+    private List<List<char>> TestCurrentLayout { get; set; } = new();
+    private Dictionary<char, Distances> TestDistances { get; set; } = new();
+    private int TestRecursionCount { get; set; } = 0;
+    private int TestRecursionLimit { get; set; } = 2;
 
     private void SolveTest1()
     {
         TestRooms = ParseInput(TestInput);
+
+        foreach (var d in TestDistances)
+        {
+            Console.WriteLine($"Room {d.Key}: Distance: {d.Value}");
+        }
 
         var startRoom = TestRooms.GetValueOrDefault(StartRoom);
         if (startRoom == null)
@@ -264,21 +234,23 @@
             return;
         }
 
-        foreach (var room in TestRooms.Values)
-        {
-            var distance = MundaneDistance(room);
-            Console.WriteLine($"Room {room.Name} has distance {distance}.");
-            TestDistances[room.Name] = distance;
-        }
-
-        // TestRecursionCount = 0;
-        // TestCurrentLayout = startRoom.Recursive;
-        //
-        // for (TestRecursionCount = 0; TestRecursionCount < TestRecursionLimit; TestRecursionCount++)
+        // TestDistances = new();
+        // foreach (var room in TestRooms.Values)
         // {
-        //     TestCurrentLayout = RecurseRoom(TestCurrentLayout, TestRooms);
+        //     var lToR = Room.PathLeftToRight(room.Mundane);
+        //     var lToU = Room.PathLeftToUp(room.Mundane);
+        //     var lToD = Room.PathLeftToDown(room.Mundane);
+        //     var uToR = Room.PathUpToRight(room.Mundane);
+        //     var dToR = Room.PathDownToRight(room.Mundane);
+        //     var vert = Room.PathVertical(room.Mundane);
+        //     var lToRCount = lToR.Any() ? lToR.Count : -1;
+        //     var lToUCount = lToU.Any() ? lToU.Count : -1;
+        //     var lToDCount = lToD.Any() ? lToD.Count : -1;
+        //     var uToRCount = uToR.Any() ? uToR.Count : -1;
+        //     var dToRCount = dToR.Any() ? dToR.Count : -1;
+        //     var vertCount = vert.Any() ? vert.Count : -1;
+        //     TestDistances.Add(room.Name, new Distances(lToRCount, lToUCount, lToDCount, uToRCount, dToRCount, vertCount));
         // }
-
     }
 
     private void SolveTest2()
@@ -286,17 +258,140 @@
         TestRooms = ParseInput(TestInput);
     }
 
-    private Dictionary<char, Room> TestRooms { get; set; } = new();
-    private Dictionary<(int X, int Y), char> TestCurrentLayout { get; set; } = new();
-    public Dictionary<char, long> TestDistances { get; set; } = new();
-    private int TestRecursionCount { get; set; } = 0;
-    private int TestRecursionLimit { get; set; } = 2;
+    private class Room
+    {
+        public char Name { get; set; }
+        public List<List<char>> Recursive { get; set; } = new();
+        public List<List<char>> Mundane { get; set; } = new();
+
+        public int DistanceLeftToRight { get; set; }
+        public int DistanceLeftToUp { get; set; }
+        public int DistanceLeftToDown { get; set; }
+        public int DistanceUpToRight { get; set; }
+        public int DistanceDownToRight { get; set; }
+        public int DistanceVertical { get; set; }
+
+        public bool GoesLeft => DistanceLeftToRight > 0 || DistanceLeftToUp > 0 || DistanceLeftToDown > 0;
+        public bool GoesRight => DistanceLeftToRight > 0 || DistanceDownToRight > 0 || DistanceUpToRight > 0;
+        public bool GoesUp => DistanceUpToRight > 0 || DistanceLeftToUp > 0 || DistanceVertical > 0;
+        public bool GoesDown => DistanceDownToRight > 0 || DistanceVertical > 0 || DistanceLeftToDown > 0;
+
+
+        public Room(char name, List<List<char>> recursive, List<List<char>> mundane)
+        {
+            Name = name;
+            Recursive = recursive;
+            Mundane = mundane;
+
+            var lToR = PathLeftToRight(Mundane);
+            var lToU = PathLeftToUp(Mundane);
+            var lToD = PathLeftToDown(Mundane);
+            var uToR = PathUpToRight(Mundane);
+            var dToR = PathDownToRight(Mundane);
+            var vert = PathVertical(Mundane);
+            DistanceLeftToRight = lToR.Any() ? lToR.Count : int.MinValue;
+            DistanceLeftToUp = lToU.Any() ? lToU.Count : int.MinValue;
+            DistanceLeftToDown = lToD.Any() ? lToD.Count : int.MinValue;
+            DistanceUpToRight = uToR.Any() ? uToR.Count : int.MinValue;
+            DistanceDownToRight = dToR.Any() ? dToR.Count : int.MinValue;
+            DistanceVertical = vert.Any() ? vert.Count : int.MinValue;
+        }
+
+        public static List<(int X, int Y)> PathLeftToRight(List<List<char>> map) =>
+            GetPath(map, (0, map[0].Count / 2), (map.Count - 1, map[0].Count / 2));
+
+        public static List<(int X, int Y)> PathLeftToUp(List<List<char>> map) =>
+            GetPath(map, (0, map[0].Count / 2), ( map.Count / 2, 0));
+
+        public static List<(int X, int Y)> PathLeftToDown(List<List<char>> map) =>
+            GetPath(map, (0, map[0].Count / 2), ( map.Count / 2, map[0].Count - 1));
+
+        public static List<(int X, int Y)> PathUpToRight(List<List<char>> map) =>
+            GetPath(map, ( map.Count / 2, 0), (map.Count - 1, map[0].Count / 2));
+
+        public static List<(int X, int Y)> PathDownToRight(List<List<char>> map) =>
+            GetPath(map, ( map.Count / 2, map[0].Count - 1), (map.Count - 1, map[0].Count / 2));
+
+        public static List<(int X, int Y)> PathVertical(List<List<char>> map) =>
+            GetPath(map, ( map.Count / 2, 0), (map.Count / 2, map[0].Count - 1));
+
+        public static List<(int X, int Y)> GetPath(List<List<char>> map, (int X, int Y) start, (int X, int Y) end)
+        {
+            // Console.WriteLine($"GetPath Start: ({start.X}, {start.Y}), End: ({end.X}, {end.Y})");
+            List<List<(int X, int Y)>> completePaths = new();
+            List<List<(int X, int Y)>> possiblePaths = GetPossibleMoves(map, start)
+                .Select(x => new List<(int x, int y)> { start, x })
+                .ToList();
+
+            while (possiblePaths.Any())
+            {
+                var currentPath = possiblePaths.Last();
+                var cur = currentPath.LastOrDefault();
+
+                if (cur.X == end.X && cur.Y == end.Y)
+                {
+                    completePaths.Add(currentPath);
+                    possiblePaths.Remove(currentPath);
+                    continue;
+                }
+
+                var nextMoves = GetPossibleMoves(map, cur)
+                    .Where(x => !currentPath.Contains(x))
+                    .ToList();
+
+                foreach (var move in nextMoves)
+                {
+                    var newPath = new List<(int X, int Y)>(currentPath) { move };
+                    possiblePaths.Add(newPath);
+                }
+
+                possiblePaths.Remove(currentPath);
+            }
+
+            return completePaths.Any()
+                ? completePaths.MinBy(x => x.Count)
+                : new();
+        }
+
+        public static List<(int X, int Y)> GetPossibleMoves(List<List<char>> map, (int X, int Y) pos)
+        {
+            var possibleMoves = new List<(int X, int Y)>();
+
+            if (IsOpen(CellUp(pos, map)))
+            {
+                possibleMoves.Add((pos.X, pos.Y - 1));
+            }
+            if (IsOpen(CellDown(pos, map)))
+            {
+                possibleMoves.Add((pos.X, pos.Y + 1));
+            }
+            if (IsOpen(CellLeft(pos, map)))
+            {
+                possibleMoves.Add((pos.X - 1, pos.Y));
+            }
+            if (IsOpen(CellRight(pos, map)))
+            {
+                possibleMoves.Add((pos.X + 1, pos.Y));
+            }
+
+            return possibleMoves;
+        }
+
+        public static bool IsOpen(char tile) => tile is Open;
+
+        public static char CellUp((int X, int Y) pos, List<List<char>> map) => map.Count >= pos.X && pos.Y > 0 ? map[pos.Y - 1][pos.X] : '#';
+        public static char CellDown((int X, int Y) pos, List<List<char>> map) => map.Count >= pos.X && pos.Y < map[pos.X].Count - 1  ? map[pos.Y + 1][pos.X] : '#';
+        public static char CellLeft((int X, int Y) pos, List<List<char>> map) => map.Count >= pos.X && pos.X > 0 ? map[pos.Y][pos.X - 1] : '#';
+        public static char CellRight((int X, int Y) pos, List<List<char>> map) => map.Count >= pos.X && pos.X < map.Count - 1  ? map[pos.Y][pos.X + 1] : '#';
+    }
+
+    private record Distances(long LtR, long LtU, long LtD, long UtR, long DtR, long Vert);
 
     private Dictionary<char, Room> ParseInput(List<string> inputLines)
     {
         var rooms = new List<Room>();
 
-        Room currentRoom = null;
+        var currentRoomName = string.Empty;
         var currentRecursive = new List<string>();
         var currentMundane = new List<string>();
         for (var i = 0; i < inputLines.Count; i++)
@@ -304,23 +399,21 @@
             var line = inputLines[i];
             if (line.StartsWith("Room"))
             {
-                if (currentRoom != null)
+                if (!string.IsNullOrEmpty(currentRoomName))
                 {
-                    currentRoom.Recursive = ParseRoom(currentRecursive);
-                    currentRoom.Mundane = ParseRoom(currentMundane);
+                    var currentRoom = new Room(currentRoomName[0], currentRecursive.Select(x => x.ToList()).ToList(), currentMundane.Select(x => x.ToList()).ToList());
                     rooms.Add(currentRoom);
                 }
 
-                currentRoom = new();
+                currentRoomName = new string(line.Skip(line.IndexOf('\"')).Take(1).ToArray());
                 currentRecursive = new List<string>();
                 currentMundane = new List<string>();
-                currentRoom.Name = line[line.IndexOf('\"') + 1];
             }
             else if (line == "")
             {
                 continue;
             }
-            else if (line.Contains("#"))
+            else if (line.Contains("#") || line.Contains("."))
             {
                 currentMundane.Add(line);
             }
@@ -330,58 +423,111 @@
             }
         }
 
-        currentRoom.Recursive = ParseRoom(currentRecursive);
-        currentRoom.Mundane = ParseRoom(currentMundane);
-        rooms.Add(currentRoom);
+        var lastRoom = new Room(currentRoomName[0], currentRecursive.Select(x => x.ToList()).ToList(), currentMundane.Select(x => x.ToList()).ToList());
+        rooms.Add(lastRoom);
 
         return rooms.ToDictionary(x => x.Name, x => x);
     }
 
-    private Dictionary<(int X, int Y), char> ParseRoom(List<string> roomLines)
+    private RenderFragment DrawRoom(Room room, Dictionary<char, Room> rooms)
     {
-        var result = new Dictionary<(int X, int Y), char>();
-
-        for (var y = 0; y < roomLines.Count; y++)
-        {
-            var line = roomLines[y];
-            for (var x = 0; x < line.Length; x++)
-            {
-                result[(x, y)] = line[x];
-            }
-        }
-
-        return result;
+        return
+            @<text>
+                <h5 class="mb-0">Room @room.Name</h5>
+                 <div class="font-monospace d-flex flex-row gap-4">
+                     @DrawLayout(room.Mundane)
+                     @DrawLayout(room.Recursive)
+                 </div>
+            </text>;
     }
 
-    private RenderFragment DrawRoom(Dictionary<(int X, int Y), char> layout)
+    private RenderFragment DrawLayout(List<List<char>> layout)
     {
         if (!layout.Any())
         {
             return @<text><p>No layout for room {name}</p></text>;
         }
 
-        var rows = layout.Max(x => x.Key.Y);
-        var cols = layout.Max(x => x.Key.X);
+        var rows = layout.Count;
+        var cols = layout.Max(x => x.Count);
+
+        var cellSize = rows > 5 ? "12px" : "25px";
+        var fontSize = rows > 5 ? "8px" : "12px";
+
+        var distanceString = "N/A";
+        List<(int X, int Y)> pathLeftToRight = new();
+        List<(int X, int Y)> pathLeftToUp = new();
+        List<(int X, int Y)> pathLeftToDown = new();
+        List<(int X, int Y)> pathUpToRight = new();
+        List<(int X, int Y)> pathDownToRight = new();
+        List<(int X, int Y)> pathVertical = new();
+
+        if (layout.Any(x => x.Any(y => y == Open)))
+        {
+            pathLeftToRight = Room.PathLeftToRight(layout);
+            var distance = pathLeftToRight.Any() ? pathLeftToRight.Count : -1;
+            distanceString = $"Distance: {distance}";
+
+            pathLeftToUp = Room.PathLeftToUp(layout);
+            pathLeftToDown = Room.PathLeftToDown(layout);
+            pathUpToRight = Room.PathUpToRight(layout);
+            pathDownToRight = Room.PathDownToRight(layout);
+            pathVertical = Room.PathVertical(layout);
+        }
 
         return @<text>
                     <div class="font-monospace d-flex flex-column gap-0">
-                        @for (var y = 0; y <= rows; y++)
+                        @for (var y = 0; y < rows; y++)
                         {
                             <div class="d-flex flex-row gap-0">
-                                @for (var x = 0; x <= cols; x++)
+                                @for (var x = 0; x < cols; x++)
                                 {
-                                    var c = layout.GetValueOrDefault((x, y), ' ');
+                                    var c = layout[y][x];
                                     var cellClass = c switch
                                     {
                                         Wall => "bg-dark text-light",
-                                        Open => "bg-light text-dark",
-                                        _ => "bg-warning text-dark"
+                                        _ => "bg-light text-dark"
                                     };
+                                    if (pathLeftToRight.Contains((x, y)))
+                                    {
+                                        cellClass = "bg-success text-light";
+                                    }
+                                    else if (pathLeftToUp.Contains((x, y)))
+                                    {
+                                        cellClass = "bg-warning text-light";
+                                    }
+                                    else if (pathLeftToDown.Contains((x, y)))
+                                    {
+                                        cellClass = "bg-primary text-light";
+                                    }
+                                    else if (pathUpToRight.Contains((x, y)))
+                                    {
+                                        cellClass = "bg-info text-light";
+                                    }
+                                    else if (pathDownToRight.Contains((x, y)))
+                                    {
+                                        cellClass = "bg-secondary text-light";
+                                    }
+                                    else if (pathVertical.Contains((x, y)))
+                                    {
+                                        cellClass = "bg-danger text-light";
+                                    }
 
-                                    <span class="border text-center @cellClass" style="height:25px; width:25px; font-size: 16px;">@c</span>
+                                    <span class="border text-center @cellClass" style="height:@cellSize; width:@cellSize; font-size: @fontSize;">
+                                        @if (pathLeftToRight.Contains((x, y)))
+                                        {
+                                            <text>0</text>
+                                        }
+                                        else
+                                        {
+                                            <text>@c</text>
+                                        }
+                                    </span>
                                 }
                             </div>
                         }
+
+                        <p class="my-0" style="font-size: 10px;">Distance: @distanceString</p>
                     </div>
                 </text>;
     }

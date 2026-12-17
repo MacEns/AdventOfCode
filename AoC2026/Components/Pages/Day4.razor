@@ -16,66 +16,51 @@
             }
         </p>
 
-        <table class="table table-bordered table-sm">
+        <p>Part2Input.Length: @Part2Input.Length</p>
+        <table class="table table-striped-columns table-sm">
             <thead>
             <tr>
                 <th>Input</th>
-                <th>Expected</th>
-                <th>Result Code</th>
-                <th>Instructions</th>
+                @foreach (var chunk in Part2Chunks)
+                {
+                    <th>Chunk @chunk.FirstOrDefault()?.Length</th>
+                }
             </tr>
             </thead>
+
             <tbody>
-            @foreach (var (i, test) in Part1Results.Index())
+            @foreach (var (i, c) in Part2Input.Index())
             {
                 <tr>
-                    <td>@test.Input</td>
-                    <td></td>
-                    <td>@test.Instructions</td>
-                    <td>@test.Count</td>
+                    <td>@c</td>
+                    @foreach (var chunk in Part2Chunks)
+                    {
+                        <td>
+                            <table class="table table-sm table-bordered my-0">
+                                <tbody>
+                                <tr>
+                                    @foreach (var str in chunk)
+                                    {
+                                        var ch = str.Any() ? str[i % str.Length] : '.';
+                                        var chClass = ch == c || c == '?' || ch == '?' ? "text-success" : "text-danger";
+                                        <td class="text-center @chClass">@ch</td>
+                                    }
+                                </tr>
+                                </tbody>
+                            </table>
+                        </td>
+                    }
                 </tr>
             }
-            @* @foreach (var (i, test) in TestCases.Index()) *@
-            @* { *@
-            @*     var resultClass = TestResults.Count > i && TestResults[i].Count == test.Value.Count ? "table-success" : "table-danger"; *@
-            @*     <tr> *@
-            @*         <td>@test.Key</td> *@
-            @*         <td>@test.Value.Count @test.Value.Code</td> *@
-            @*         <td> *@
-            @*             @if (TestResults.Count > i) *@
-            @*             { *@
-            @*                 <span>@TestResults[i].Instructions</span> *@
-            @*             } *@
-            @*         </td> *@
-            @*         <td class="@resultClass">@(TestResults.Count > i ? TestResults[i].Count : string.Empty)</td> *@
-            @*     </tr> *@
-            @* } *@
             </tbody>
-            <tfoot>
-            @* <tr> *@
-            @*     <th>Total</th> *@
-            @*     <th>@TestCases.Values.Select(x => x.Count).Sum()</th> *@
-            @*     <th colspan="2" class="@(TestCases.Values.Select(x => x.Count).Sum() == TestResults.Sum(x => x.Count) ? "table-success" : "table-danger")">@TestResults.Sum(x => x.Count)</th> *@
-            @* </tr> *@
-            </tfoot>
         </table>
     </ChildContent>
 </DayTemplate>
 
 @code {
 
-    private Dictionary<string, (int Count, string Code)> TestCases => new()
-    {
-        { "rgbrgbrgbr", (3, "rgb") },
-        { "rgbgrgbgrgb", (4, "rgbg") },
-        { "?rv", (2, "vr") },
-        { "o??v???y", (5, "ovyvo") },
-        { "??bg?v??", (4, "bvbg") },
-        { "??b?????", (1, "b") },
-        { "roygbv", (6, "roygbv") }
-    };
-
-    private List<(string Instructions, int Count)> TestResults { get; set; } = new();
+    private string Part2Input { get; set; } = string.Empty;
+    private List<List<string>> Part2Chunks { get; set; } = new();
 
     private List<(string Input, string Instructions, int Count)> Part1Results { get; set; } = new();
 
@@ -95,10 +80,31 @@
 
     private long SolvePart2(List<string> inputLines)
     {
-        Barcodes = inputLines.Select(x => new Barcode(x)).ToList();
+        Part2Input = string.Join(string.Empty, inputLines);
+        Part2Chunks = new();
 
-        return 0;
+        var chunks = Part2Input
+            .Chunk(1928)
+            .Select(x => string.Join(string.Empty, x))
+            .Where(x => x.Length == 1928)
+            .ToList();
+        Part2Chunks.Add(chunks);
+
+        return Solve2(Part2Input).Length;
     }
+
+    private Dictionary<string, (int Count, string Code)> TestCases => new()
+    {
+        { "rgbrgbrgbr", (3, "rgb") },
+        { "rgbgrgbgrgb", (4, "rgbg") },
+        { "?rv", (2, "vr") },
+        { "o??v???y", (5, "ovyvo") },
+        { "??bg?v??", (4, "bvbg") },
+        { "??b?????", (1, "b") },
+        { "roygbv", (6, "roygbv") }
+    };
+
+    private List<(string Instructions, int Count)> TestResults { get; set; } = new();
 
     private void SolveTests()
     {
@@ -134,7 +140,7 @@
         var result = true;
         foreach (var (i, c) in sequence.Index())
         {
-            if (input[i] != '?' && input[i] != c)
+            if (input[i] != '?' && c != '?' && input[i] != c)
             {
                 return false;
             }
@@ -149,17 +155,185 @@
         var distinctChars = input.Where(x => x != '?').Distinct().ToList();
         var min = distinctChars.Count;
         var max = length;
-        Console.WriteLine($"Input: {input}, Min: {min}, Max: {max}");
+        Console.WriteLine($"Min: {min}, Max: {max}");
 
         if (min == 0)
         {
             return "r";
         }
 
-        var code = input;
+        for (var i = min; i < max; i++)
+        {
+            Console.Write($"  Checking chunk size {i}... ");
+            var chunks = input
+                .Chunk(i)
+                .Where(x => x.Length == i)
+                .Select(x => string.Join(string.Empty, x))
+                .ToList();
+            // Console.WriteLine($"    {string.Join(" ", chunks)}");
+            var codesMatch = CodesMatch(chunks);
 
+            if (!codesMatch)
+            {
+                Console.WriteLine($"    codes don't match, skipping...");
+                continue;
+            }
 
-        return new string(distinctChars.ToArray());
+            var code = FlattenCodes(chunks);
+            Console.Write($"    Checking code: {i}... ");
+            var isMatch = IsMatch(code, input);
+
+            if (isMatch)
+            {
+                Console.WriteLine($"    Adding code: {code}");
+                return code;
+            }
+            else
+            {
+                Console.WriteLine($"    Doesn't match input");
+            }
+        }
+
+        return string.Empty;
+    }
+
+    private string Solve2(string input)
+    {
+        var length = input.Length;
+        var distinctChars = input.Where(x => x != '?').Distinct().ToList();
+        var min = distinctChars.Count;
+        var max = length;
+        Console.WriteLine($"Min: {min}, Max: {max}");
+
+        if (min == 0)
+        {
+            return "r";
+        }
+
+        var startIndices = input
+            .Index()
+            .Where(x => x.Item == '?' || x.Item == input[0])
+            .Select(x => x.Index)
+            .ToList();
+        max = Math.Min(startIndices.Count, length);
+
+        for (var i = 1; i < max; i++)
+        {
+            Console.Write($"  Checking chunk size {i}... ");
+            List<string> chunks = new();
+            try
+            {
+                chunks = input
+                    .Chunk(i)
+                    .Where(x => x.Length == i)
+                    .Select(x => string.Join(string.Empty, x))
+                    .ToList();
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine($"Error Chunking: {e.Message}");
+                break;
+            }
+
+            try
+            {
+                var codesMatch = CodesMatch(chunks);
+
+                if (!codesMatch)
+                {
+                    Console.WriteLine($"    chunks don't match, skipping...");
+                    continue;
+                }
+                else if (chunks.Count == 1)
+                {
+                    Console.Write($"    Only one chunk...");
+                }
+                else
+                {
+                    var c1 = chunks[0].Length > 4 ? chunks[0].Substring(0, 4) : chunks[0];
+                    var c2 = chunks[1].Length > 4 ? chunks[1].Substring(0, 4) : chunks[1];
+                    Console.Write($"    Chunks match ({c1}...) == ({c2}...) ");
+                }
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine($"Error CodesMatch: {e.Message}");
+                break;
+            }
+
+            try
+            {
+                var code = FlattenCodes(chunks);
+                Console.Write($"    Checking code: {i}... ");
+                var isMatch = IsMatch(code, input);
+
+                if (isMatch)
+                {
+                    Console.WriteLine("\n*************************************************");
+                    Console.WriteLine($"    Adding code: {code}");
+                    Console.WriteLine($"{code.Length}");
+                    return code;
+                }
+                else
+                {
+                    Console.WriteLine($"    Doesn't match input");
+                }
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine($"Error Checking code: {e.Message}");
+                break;
+            }
+        }
+
+        Console.WriteLine($"\nChecked {max} chunk sizes, no match found.\n");
+        return string.Empty;
+    }
+
+    private bool CodesMatch(List<string> codes)
+    {
+        if (codes.Count == 1)
+        {
+            return true;
+        }
+
+        var maxLength = codes.Max(x => x.Length);
+        for (var i = 0; i < maxLength; i++)
+        {
+            var curChars = codes
+                .Select(x => x.Length > i ? x[i] : x[i % x.Length])
+                .ToList();
+
+            if (curChars.Where(x => x != '?').Distinct().Count() > 1)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private string FlattenCodes(List<string> codes)
+    {
+        if (codes.Count == 1)
+        {
+            return codes[0];
+        }
+
+        List<char> result = new();
+
+        var maxLength = codes.Max(x => x.Length);
+        for (var i = 0; i < maxLength; i++)
+        {
+            var curChars = codes
+                .Select(x => x.Length - 1 < i ? '?' : x[i])
+                .Distinct()
+                .ToList();
+            var c = curChars.OrderBy(x => x == '?').FirstOrDefault();
+            result.Add(c);
+        }
+
+        return string.Join(string.Empty, result);
     }
 
     private string Part2TestInstructions { get; set; } = string.Empty;
@@ -167,32 +341,36 @@
     private long Part2TestResult { get; set; } = 0;
     private long Part2TestAnswer => 16;
 
-    private List<string> Part2TestInput => new()
-    {
-        "rro??",
-        "?g",
-        "?g???",
-        "??r?????",
-        "??g?",
-        "??",
-        "yy?v?o",
-        "???v",
-        "b?g??",
-        "?y??v?or",
-        "????r?o",
-        "??",
-        "?????",
-        "?r??v?r",
-    };
+    private string Part2TestInput => "rro???g?g?????r???????g???yy?v?o???vb?g???y??v?or????r?o????????r??v?r";
 
     private void TestPart2()
     {
-        var inputString = string.Join(string.Empty, Part2TestInput);
+        Part2Input = Part2TestInput;
+        Part2Chunks = new();
 
-        Part2TestInstructions = Solve(inputString);
+        var startIndices = Part2Input
+            .Index()
+            .Where(x => x.Item == '?' || x.Item == Part2Input[0])
+            .Select(x => x.Index)
+            .ToList();
+        Console.WriteLine($"startIndices.Count: {startIndices.Count}");
+        for (var i = startIndices.Count - 1; i > 0; i--)
+        {
+            var chunks = Part2Input
+                .Chunk(i)
+                .Select(x => string.Join(string.Empty, x))
+                .Where(x => x.Length == i)
+                .ToList();
+
+            Part2Chunks.Add(chunks);
+        }
+
+
+        // Part2TestInstructions = Solve(Part2TestInput);
+        Part2TestInstructions = Solve2(Part2TestInput);
+
         Part2TestResult = Part2TestInstructions.Length;
     }
-
 
     // Barcodes consist of an ordered list of any of six colors: red (r), orange (o), yellow (y), green (g), blue (b), and violet (v).
     private class Barcode
